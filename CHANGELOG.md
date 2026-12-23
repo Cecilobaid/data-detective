@@ -2,6 +2,18 @@
 
 Notable changes in the approved local prototype and its design refinements.
 
+## v2.5 — Bureau Intelligence
+
+- Redesigned Headquarters and DG’s Desk, with consistent typography, headings and responsive cards.
+- Added four difficulty-based rewards and five rank thresholds; career maximum is now 20,000 XP.
+- Opened all stages within a case while preserving full mastery for submission and sequential case unlocking.
+- Added case-specific simulated intelligence dispatches, inbox, deferred review, and credibility assessments.
+- Added fixed Detective title, optional profile name, and case-linked notebook records.
+- Expanded Case 001 evidence to the January–December calendar year.
+- Added filtered Excel, CSV and print/save PDF evidence exports.
+- Enhanced the intelligence report with independently selectable charts, optional data tables and intelligence assessment. Reports are addressed to DG Cecil.
+- Bundled local fonts and retained reduced-motion support and fictional evidence.
+
 ## v2.4 — Intelligence Transmission
 
 - Replaced ordinary hover invitations with animated mission transmissions.

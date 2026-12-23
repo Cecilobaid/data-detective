@@ -1,4 +1,4 @@
-# Architecture — Data Detective v2.4
+# Architecture — Data Detective v2.5
 
 ## Overview
 
@@ -9,6 +9,8 @@ The baseline is a static, single-page web application. It can run from a local f
 | `index.html` | Navigation, case cards, workspace, evidence and report interfaces |
 | `style.css` | Responsive layout, brand tokens, title disclosures, animation and print presentation |
 | `script.js` | Case configuration, generated evidence, challenge grading, progression, persistence and UI rendering |
+| `fonts/` | Bundled Inter and Space Grotesk fonts and license texts |
+| `RELEASE-TEST.cjs` | Node-based mock-DOM regression tests |
 
 ## Application flow
 
@@ -21,7 +23,7 @@ flowchart TD
     E --> F[Hypothesis testing]
     F --> G[Investigation findings]
     G --> H[Mission debrief]
-    H --> I[500 XP and next case unlock]
+    H --> I[Case-specific XP and next case unlock]
     D <--> J[Browser state]
     E <--> J
     F <--> J
@@ -33,13 +35,13 @@ flowchart TD
 
 Case-specific generation functions construct synthetic evidence and corresponding challenge answers. A stored 32-bit seed reproduces the same evidence variation and shuffled answer options when the player resumes an attempt.
 
-Each case has ten auto-graded questions worth 50 points each. Numeric questions use defined tolerances. Choice questions compare the selected answer to the generated answer key. Stage gates require correct responses to all scored questions in that stage. Written notes, hypotheses and reports are educational records, not automatically graded text.
+Each case has ten auto-graded questions worth 50 points each. Numeric questions use defined tolerances. Choice questions compare the selected answer to the generated answer key. Independent stage mastery checks require correct responses to all scored questions in each stage. Stage navigation is unrestricted within the current case; final submission still requires 100% mastery of every scored stage. Written notes, hypotheses and reports are educational records, not automatically graded text.
 
-Submitting a perfect case unlocks the next investigation. Replaying a previously mastered case does not earn duplicate XP. Starting a new variation resets the current attempt while retaining the historical best and rank.
+Submitting a perfect case unlocks the next investigation. Case rewards are 500, 1,000, 3,000 and 6,500 XP by tier, totaling 20,000 XP. Replaying a previously mastered case does not earn duplicate XP. Starting a new variation resets the current attempt while retaining the historical best and rank.
 
 ## Data persistence
 
-The application stores player state as JSON in browser localStorage using the key `data-detective-v01`. Saved state includes the profile, case seeds, stage gates, responses, notes, reports and mastery history. Storage failures fall back to session-only behavior.
+The application stores player state as JSON in browser localStorage using the key `data-detective-v01`. Saved state includes the profile, case seeds, stage checks, responses, notes, reports, intelligence receipts and mastery history. Storage failures fall back to session-only behavior.
 
 The storage is tied to the browser and origin. Private browsing and clearing site data can remove progress; switching devices or moving from local files to an HTTPS site does not synchronize it.
 
@@ -49,7 +51,9 @@ The storage is tied to the browser and origin. Private browsing and clearing sit
 - Browser storage and client-side scoring are not tamper-resistant.
 - There is no login system, cloud database, shared leaderboard or server-side validation.
 - The application uses synthetic evidence. Users should avoid entering sensitive or identifying information into notes.
-- Printable reports use the browser's print dialog; the player can save to PDF.
+- Printable evidence and intelligence reports use the browser's print dialog; the player can save to PDF. Excel and CSV are generated locally from the selected data.
+- Intel receipts, credibility assessments and field notes are persisted locally. Director General dispatches and advice are simulated, not network communications.
+- Report generation dates reflect the local browser date; reports are addressed to the fictional Director General but are not transmitted.
 
 ## Future architecture (proposed, not implemented)
 

@@ -8,7 +8,7 @@
   <script src="script.js" defer></script>
 </head>
 <body>
-  <header class="brand-header">
+  <div class="bureau-header"><header class="brand-header">
     <a class="brand" href="#hq" aria-label="Data Detective headquarters">
       <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="39" cy="40" r="30" fill="none" stroke="#F59E0B" stroke-width="5"/>
@@ -19,76 +19,100 @@
     </a>
     <div class="header-agent"><span class="header-rank"><span class="status-dot"></span><span id="header-player-rank">Junior Data Detective</span></span><span id="header-clearance" class="clearance-label">Level 1 · Restricted</span></div>
   </header>
-  <div class="tagline">Investigate. Analyze. Uncover the Truth.</div>
+  <div class="tagline"><span>Investigate. Analyze. Uncover the Truth.</span></div></div>
   <div class="layout">
     <nav aria-label="Game navigation" class="navigation">
       <a href="#hq" data-view="hq"><span aria-hidden="true">⌂</span> Headquarters</a>
-      <a href="#cases" data-view="cases"><span aria-hidden="true">▣</span> Case files</a>
+      <a href="#cases" data-view="cases"><span aria-hidden="true">▣</span> Case Files</a>
       <a href="#workspace" data-view="workspace"><span aria-hidden="true">⌕</span> Workspace</a>
-      <a href="#notebook" data-view="notebook"><span aria-hidden="true">▤</span> Field notebook</a>
+      <a href="#notebook" data-view="notebook"><span aria-hidden="true">▤</span> Field Notebook</a>
       <a href="#achievements" data-view="achievements"><span aria-hidden="true">◇</span> Achievements</a>
-      <a href="#profile" data-view="profile"><span aria-hidden="true">◎</span> Agent profile</a>
+      <a href="#profile" data-view="profile"><span aria-hidden="true">◎</span> Agent Profile</a>
+      <a href="#dg" data-view="dg" class="dg-nav"><span aria-hidden="true" class="dg-navigation-icon"></span> DG’s Desk</a>
     </nav>
     <main id="main">
       <section id="hq" class="view">
-        <p class="eyebrow">DATA INTELLIGENCE BUREAU</p>
         <h1>Detective Headquarters</h1>
-        <p class="subhead" id="welcome">Welcome, Detective. Every dataset tells a story.</p>
-        <div class="hero">
-          <div>
-            <p class="eyebrow">YOUR ASSIGNMENT</p>
-            <h2>Follow the evidence.<br>Find the answers.</h2>
-            <p>Explore data, investigate business mysteries and build evidence-based conclusions.</p>
-            <a class="action" href="#cases"><span aria-hidden="true">▣</span><b>Explore Case Files</b><span aria-hidden="true">→</span></a>
+        <section class="dg-profile panel hq-director" aria-label="Welcome from the Director General">
+          <h2 class="dg-bureau-title">DATA INTELLIGENCE BUREAU</h2>
+          <div class="dg-identity">
+            <div class="dg-executive-insignia" aria-label="Four-star Director General insignia"><span class="dg-stars" aria-hidden="true">★ ★ ★ ★</span><span class="dg-insignia-rule"></span><strong>DIB</strong></div>
+            <div><h2>DG Cecil</h2><p class="dg-role">Director General</p></div>
           </div>
-          <div class="seal" aria-hidden="true"><span>DIB</span><small>INTELLIGENCE BUREAU</small></div>
+          <p class="dg-motto"><span aria-hidden="true">◆</span> Evidence Defines the Truth. <span aria-hidden="true">◆</span></p>
+          <div class="director-welcome">
+            <h3 id="welcome">Welcome to the Bureau, Detective.</h3>
+            <p>Your assignment is to investigate complex business problems, evaluate the evidence and deliver intelligence that supports informed decisions. Question assumptions, verify your findings and maintain your professional integrity throughout every investigation.</p>
+            <a href="#dg">Visit DG’s Desk →</a>
+          </div>
+        </section>
+        <div class="bureau-intro panel">
+          <h2>How the Bureau works</h2>
+          <p>Accept corporate cases, analyze data and present evidence-based conclusions to the Bureau.</p>
+          <div class="bureau-facts">
+            <div><strong id="hq-case-count"></strong><span>Investigations</span></div>
+            <div><strong id="hq-tier-count"></strong><span>Difficulty tiers</span></div>
+            <div><strong id="hq-stage-count"></strong><span>Investigation stages</span></div>
+            <div><strong id="hq-max-xp"></strong><span>Available XP</span></div>
+          </div>
+          <h3>Investigation workflow</h3>
+          <div class="bureau-steps">
+            <article><span class="step-icon" aria-hidden="true">▣</span><h3>Accept a case</h3><p>Review the corporate dossier, objectives and initial intelligence.</p></article>
+            <article><span class="step-icon" aria-hidden="true">⌕</span><h3>Investigate</h3><p>Analyze evidence, test hypotheses and evaluate conflicting information.</p></article>
+            <article><span class="step-icon" aria-hidden="true">▤</span><h3>Deliver intelligence</h3><p>Present your findings, prepare a report and earn XP through mastery.</p></article>
+          </div>
+          <div class="hq-actions"><a class="primary" href="#cases">Explore Case Files →</a><a class="secondary" id="hq-training" href="#workspace">Enter Training Workspace</a></div>
+          <p class="trust-note">No account required. Progress saves locally in your browser when storage is available.</p>
         </div>
+        <section class="panel bureau-rules"><h2>Scoring &amp; progression</h2><div class="difficulty-rewards" id="difficulty-rewards"></div>
+          <ul><li>Explore all six stages in any order. Master 100% of the scored challenges and submit to unlock the next case.</li><li>Career XP is earned once per mastered case. Replays do not award additional XP.</li><li>Written notes, hypotheses and reports are investigator-authored and not automatically graded.</li><li>Request guidance from DG Cecil when needed.</li></ul>
+        </section>
         <div class="stats">
           <article class="panel"><span>Cases solved</span><strong id="hq-solved">0</strong></article>
           <article class="panel"><span>Active cases</span><strong id="hq-active">0</strong></article>
           <article class="panel"><span>Experience Points (XP)</span><strong id="hq-xp">0 XP</strong></article>
         </div>
         <section class="panel progress">
-          <div class="between"><h2>Detective progression</h2><strong id="hq-progress-text">0 / 500 XP</strong></div><p id="hq-clearance" class="career-clearance">Clearance Level 1 · Restricted</p>
-          <progress id="hq-progress" max="500" value="0" aria-label="Experience points toward next rank"></progress>
-          <p id="hq-next-rank">Next rank: Data Investigator</p>
+          <div class="between"><h2>Detective progression</h2><strong id="hq-progress-text">0 / 1,500 XP</strong></div><p id="hq-clearance" class="career-clearance">Clearance Level 1 · Restricted</p>
+          <progress id="hq-progress" max="1500" value="0" aria-label="Experience points toward next rank"></progress>
+          <p id="hq-next-rank">Next rank: Data Detective</p>
         </section>
-        <section id="career-complete" class="panel career-final" hidden><p class="eyebrow">BUREAU CAREER COMPLETE</p><h2>Chief Data Investigator</h2><p>You mastered all 10 investigations, earned 5,000 XP and reached Level 5 — Eyes Only. You can revisit your investigations or replay them with new evidence variations.</p><a class="action" href="#cases"><span aria-hidden="true">▣</span><b>Review Case Files</b><span aria-hidden="true">→</span></a></section>
+        <section id="career-complete" class="panel career-final" hidden><p class="eyebrow">BUREAU CAREER COMPLETE</p><h2>Chief Data Investigator</h2><p>You mastered all 10 investigations, earned <span id="career-max-xp"></span> XP and reached Level 5 — Eyes Only. You can revisit your investigations or replay them with new evidence variations.</p><a class="action" href="#cases"><span aria-hidden="true">▣</span><b>Review Case Files</b><span aria-hidden="true">→</span></a></section>
       </section>
       <section id="cases" class="view" hidden>
-        <h1>Case files</h1><p class="subhead">Select a case dossier. Master every scored stage to unlock the next case and earn 500 XP.</p>
+        <h1>Case Files</h1><p class="subhead">Select a case dossier. Master every scored stage to unlock the next case and earn XP based on case difficulty.</p>
         <a class="action" href="#workspace" id="open-training"><span aria-hidden="true">⌕</span><b>Training workspace</b><span aria-hidden="true">→</span></a>
         <section class="case-group" aria-labelledby="level-beginner"><div class="case-group-heading"><h2 id="level-beginner">Beginner</h2><span>3 cases</span></div>
           <div class="case-grid">
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 001 · BEGINNER</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-001" aria-describedby="case-subtitle-001"><span>The Revenue Puzzle</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-001" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Are You Ready?</strong><span class="mission-transmission-subtitle">The Case of Missing Conversions</span></div></div><p>Revenue decline and lost conversions.</p><p id="case-status" class="sample-tag">Available</p><div class="case-card-actions"><button id="open-case" class="primary" type="button">Start investigation →</button><button id="new-case" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 002 · BEGINNER</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-002" aria-describedby="case-subtitle-002"><span>The Missing Guests</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-002" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Find the Cause?</strong><span class="mission-transmission-subtitle">The Hotel Occupancy Mystery</span></div></div><p>Hotel occupancy and booking cancellations.</p><p id="case-status-002" class="sample-tag">Available</p><div class="case-card-actions"><button id="open-case-002" class="primary" type="button">Start investigation →</button><button id="new-case-002" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 003 · BEGINNER</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-003" aria-describedby="case-subtitle-003"><span>The Inventory Discrepancy</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-003" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">What Doesn't Add Up?</strong><span class="mission-transmission-subtitle">Reconciling the Missing Stock</span></div></div><p>Inventory records and physical stock reconciliation.</p><p id="case-status-003" class="sample-tag">Locked · Master Case 002 first</p><div class="case-card-actions"><button id="open-case-003" class="primary" type="button" disabled>Locked</button><button id="new-case-003" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 001 · BEGINNER</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-001"><span>The Revenue Puzzle</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Revenue Puzzle">i</button><div class="case-title-reveal" id="case-subtitle-001" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Are You Ready?</strong><span class="mission-transmission-subtitle">The Case of Missing Conversions</span></div></div><p>Revenue decline and lost conversions.</p><p id="case-status" class="sample-tag">Available</p><div class="case-card-actions"><button id="open-case" class="primary" type="button">Start investigation →</button><button id="new-case" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 002 · BEGINNER</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-002"><span>The Missing Guests</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Missing Guests">i</button><div class="case-title-reveal" id="case-subtitle-002" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Find the Cause?</strong><span class="mission-transmission-subtitle">The Hotel Occupancy Mystery</span></div></div><p>Hotel occupancy and booking cancellations.</p><p id="case-status-002" class="sample-tag">Available</p><div class="case-card-actions"><button id="open-case-002" class="primary" type="button">Start investigation →</button><button id="new-case-002" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 003 · BEGINNER</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-003"><span>The Inventory Discrepancy</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Inventory Discrepancy">i</button><div class="case-title-reveal" id="case-subtitle-003" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">What Doesn't Add Up?</strong><span class="mission-transmission-subtitle">Reconciling the Missing Stock</span></div></div><p>Inventory records and physical stock reconciliation.</p><p id="case-status-003" class="sample-tag">Locked · Master Case 002 first</p><div class="case-card-actions"><button id="open-case-003" class="primary" type="button" disabled>Locked</button><button id="new-case-003" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
           </div>
         </section>
         <section class="case-group" aria-labelledby="level-intermediate"><div class="case-group-heading"><h2 id="level-intermediate">Intermediate</h2><span>3 cases</span></div>
           <div class="case-grid">
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 004 · INTERMEDIATE</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-004" aria-describedby="case-subtitle-004"><span>The Customer Exodus</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-004" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Trace the Exodus?</strong><span class="mission-transmission-subtitle">Investigating Customer Churn</span></div></div><p>Customer churn, segmentation and retention.</p><p id="case-status-004" class="sample-tag">Locked · Master Case 003 first</p><div class="case-card-actions"><button id="open-case-004" class="primary" type="button" disabled>Locked</button><button id="new-case-004" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 005 · INTERMEDIATE</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-005" aria-describedby="case-subtitle-005"><span>The Marketing Mystery</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-005" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Measure the Impact?</strong><span class="mission-transmission-subtitle">Uncovering the True Campaign Impact</span></div></div><p>Campaign efficiency, attribution and incremental profitability.</p><p id="case-status-005" class="sample-tag">Locked · Master Case 004 first</p><div class="case-card-actions"><button id="open-case-005" class="primary" type="button" disabled>Locked</button><button id="new-case-005" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 006 · INTERMEDIATE</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-006" aria-describedby="case-subtitle-006"><span>The Suspicious Transactions</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-006" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Follow the Trail?</strong><span class="mission-transmission-subtitle">Anomalies in the Ledger</span></div></div><p>Statistical outliers, anomaly detection and screening accuracy.</p><p id="case-status-006" class="sample-tag">Locked · Master Case 005 first</p><div class="case-card-actions"><button id="open-case-006" class="primary" type="button" disabled>Locked</button><button id="new-case-006" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 004 · INTERMEDIATE</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-004"><span>The Customer Exodus</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Customer Exodus">i</button><div class="case-title-reveal" id="case-subtitle-004" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Trace the Exodus?</strong><span class="mission-transmission-subtitle">Investigating Customer Churn</span></div></div><p>Customer churn, segmentation and retention.</p><p id="case-status-004" class="sample-tag">Locked · Master Case 003 first</p><div class="case-card-actions"><button id="open-case-004" class="primary" type="button" disabled>Locked</button><button id="new-case-004" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 005 · INTERMEDIATE</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-005"><span>The Marketing Mystery</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Marketing Mystery">i</button><div class="case-title-reveal" id="case-subtitle-005" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Measure the Impact?</strong><span class="mission-transmission-subtitle">Uncovering the True Campaign Impact</span></div></div><p>Campaign efficiency, attribution and incremental profitability.</p><p id="case-status-005" class="sample-tag">Locked · Master Case 004 first</p><div class="case-card-actions"><button id="open-case-005" class="primary" type="button" disabled>Locked</button><button id="new-case-005" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 006 · INTERMEDIATE</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-006"><span>The Suspicious Transactions</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Suspicious Transactions">i</button><div class="case-title-reveal" id="case-subtitle-006" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Follow the Trail?</strong><span class="mission-transmission-subtitle">Anomalies in the Ledger</span></div></div><p>Statistical outliers, anomaly detection and screening accuracy.</p><p id="case-status-006" class="sample-tag">Locked · Master Case 005 first</p><div class="case-card-actions"><button id="open-case-006" class="primary" type="button" disabled>Locked</button><button id="new-case-006" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
           </div>
         </section>
         <section class="case-group" aria-labelledby="level-advanced"><div class="case-group-heading"><h2 id="level-advanced">Advanced</h2><span>3 cases</span></div>
           <div class="case-grid">
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 007 · ADVANCED</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-007" aria-describedby="case-subtitle-007"><span>The Forecast Failure</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-007" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Find the Failure?</strong><span class="mission-transmission-subtitle">When Predictions Meet Reality</span></div></div><p>Time-series forecasting, model validation and forecast errors.</p><p id="case-status-007" class="sample-tag">Locked · Master Case 006 first</p><div class="case-card-actions"><button id="open-case-007" class="primary" type="button" disabled>Locked</button><button id="new-case-007" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 008 · ADVANCED</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-008" aria-describedby="case-subtitle-008"><span>The Pricing Puzzle</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-008" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">What Drives Demand?</strong><span class="mission-transmission-subtitle">Uncovering the Price-Demand Relationship</span></div></div><p>Linear regression, correlation and residual analysis.</p><p id="case-status-008" class="sample-tag">Locked · Master Case 007 first</p><div class="case-card-actions"><button id="open-case-008" class="primary" type="button" disabled>Locked</button><button id="new-case-008" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
-            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 009 · ADVANCED</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-009" aria-describedby="case-subtitle-009"><span>The Misleading Experiment</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-009" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Question the Results?</strong><span class="mission-transmission-subtitle">Separating Evidence from Assumptions</span></div></div><p>Hypothesis testing, statistical significance and experimental bias.</p><p id="case-status-009" class="sample-tag">Locked · Master Case 008 first</p><div class="case-card-actions"><button id="open-case-009" class="primary" type="button" disabled>Locked</button><button id="new-case-009" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 007 · ADVANCED</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-007"><span>The Forecast Failure</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Forecast Failure">i</button><div class="case-title-reveal" id="case-subtitle-007" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Find the Failure?</strong><span class="mission-transmission-subtitle">When Predictions Meet Reality</span></div></div><p>Time-series forecasting, model validation and forecast errors.</p><p id="case-status-007" class="sample-tag">Locked · Master Case 006 first</p><div class="case-card-actions"><button id="open-case-007" class="primary" type="button" disabled>Locked</button><button id="new-case-007" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 008 · ADVANCED</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-008"><span>The Pricing Puzzle</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Pricing Puzzle">i</button><div class="case-title-reveal" id="case-subtitle-008" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">What Drives Demand?</strong><span class="mission-transmission-subtitle">Uncovering the Price-Demand Relationship</span></div></div><p>Linear regression, correlation and residual analysis.</p><p id="case-status-008" class="sample-tag">Locked · Master Case 007 first</p><div class="case-card-actions"><button id="open-case-008" class="primary" type="button" disabled>Locked</button><button id="new-case-008" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel"><div class="case-card-meta"><p class="eyebrow">CASE 009 · ADVANCED</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-009"><span>The Misleading Experiment</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Misleading Experiment">i</button><div class="case-title-reveal" id="case-subtitle-009" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Can You Question the Results?</strong><span class="mission-transmission-subtitle">Separating Evidence from Assumptions</span></div></div><p>Hypothesis testing, statistical significance and experimental bias.</p><p id="case-status-009" class="sample-tag">Locked · Master Case 008 first</p><div class="case-card-actions"><button id="open-case-009" class="primary" type="button" disabled>Locked</button><button id="new-case-009" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
           </div>
         </section>
         <section class="case-group" aria-labelledby="level-expert"><div class="case-group-heading"><h2 id="level-expert">Expert</h2><span>1 case</span></div>
           <div class="case-grid">
-            <article class="panel expert-case"><div class="case-card-meta"><p class="eyebrow">CASE 010 · EXPERT</p><span class="case-reward">500 XP</span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-expanded="false" aria-controls="case-subtitle-010" aria-describedby="case-subtitle-010"><span>The Corporate Mystery</span><span class="case-title-info" aria-hidden="true">i</span></button></h3><div class="case-title-reveal" id="case-subtitle-010" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Ready for the Final Mission?</strong><span class="mission-transmission-subtitle">The Final Business Investigation</span></div></div><p>Integrated data science and strategic recommendations.</p><p id="case-status-010" class="sample-tag">Locked · Master Case 009 first</p><div class="case-card-actions"><button id="open-case-010" class="primary" type="button" disabled>Locked</button><button id="new-case-010" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
+            <article class="panel expert-case"><div class="case-card-meta"><p class="eyebrow">CASE 010 · EXPERT</p><span class="case-reward"></span></div><div class="case-title-wrap"><h3 class="case-title"><button class="case-title-box" type="button" aria-describedby="case-subtitle-010"><span>The Corporate Mystery</span></button></h3><button class="case-title-info dossier-trigger" type="button" aria-label="View dossier for The Corporate Mystery">i</button><div class="case-title-reveal" id="case-subtitle-010" hidden><span class="mission-transmission-label"><span aria-hidden="true">◆</span> Incoming Mission <span aria-hidden="true">◆</span></span><strong class="mission-transmission-question">Ready for the Final Mission?</strong><span class="mission-transmission-subtitle">The Final Business Investigation</span></div></div><p>Integrated data science and strategic recommendations.</p><p id="case-status-010" class="sample-tag">Locked · Master Case 009 first</p><div class="case-card-actions"><button id="open-case-010" class="primary" type="button" disabled>Locked</button><button id="new-case-010" class="secondary new-variation" type="button" hidden>New variation</button></div></article>
           </div>
         </section>
       </section>
       <section id="workspace" class="view" hidden>
         <p class="eyebrow" id="workspace-eyebrow">TRAINING WORKSPACE</p>
-        <h1 id="workspace-heading">Investigation workspace</h1>
-        <p class="subhead" id="workspace-subhead">Practice the investigation workflow with sample evidence.</p><div id="variant-strip" class="variant-strip" hidden><span id="variant-label"></span><button class="secondary" type="button" id="new-variant-workspace">New variation ↻</button></div>
+        <h1 id="workspace-heading">Investigation Workspace</h1>
+        <p class="subhead" id="workspace-subhead">Practice the investigation workflow with fictional, four-month sample evidence. Training does not award career XP.</p><div class="workspace-quick-actions"><button type="button" class="secondary dg-quick" id="dg-quick"><span class="toolbar-icon" aria-hidden="true">◇</span><span>Guidance from DG Cecil</span></button><button type="button" class="secondary" id="intel-open" hidden><span class="toolbar-icon" aria-hidden="true">✉</span><span>Intelligence Inbox</span><span id="intel-unread" class="intel-unread" hidden></span></button></div><div id="variant-strip" class="variant-strip" hidden><span id="variant-label"></span><button class="secondary" type="button" id="new-variant-workspace">New variation ↻</button></div>
         <div class="workspace-grid">
           <aside class="panel stage-panel" aria-label="Investigation stages">
             <h2>Investigation stages</h2>
@@ -108,12 +132,12 @@
                 <div><span>Difficulty</span><strong id="brief-difficulty">Beginner</strong></div>
                 <div><span>Evidence files</span><strong id="brief-evidence-count">5</strong></div>
                 <div><span>Challenges</span><strong>10</strong></div>
-                <div><span>Maximum reward</span><strong>500 XP</strong></div>
+                <div><span>Maximum reward</span><strong id="brief-reward">500 XP</strong></div>
               </div>
               <p id="brief-story"></p>
               <h4>Your assignment</h4>
               <ul id="brief-objectives"></ul>
-              <p class="evidence-note">Achieve 100% on each scored stage before advancing. Earn 500 XP when all ten challenges are mastered and the investigation is submitted. Written notes and hypotheses are not auto-graded.</p>
+              <p class="evidence-note">Achieve 100% on each scored stage before advancing. Earn the case reward when all ten challenges are mastered and the investigation is submitted. Written notes and hypotheses are not auto-graded.</p>
             </section>
             <section id="case-evidence" class="evidence-room" hidden>
               <div class="between"><h3 id="case-evidence-title">Evidence room</h3><span class="sample-tag">Fictional data</span></div>
@@ -122,7 +146,7 @@
                 <div><label for="case-month">Period</label><select id="case-month"><option value="all">All months</option><option>January</option><option>February</option><option>March</option><option>April</option></select></div>
                 <div id="case-device-field"><label for="case-device" id="case-segment-label">Device</label><select id="case-device"><option value="all">All devices</option><option>Desktop</option><option>Mobile</option></select></div>
               </div>
-              <p id="case-definition" class="evidence-note"></p><p id="case-row-count" class="evidence-note"></p>
+              <div class="between evidence-utility"><p id="case-quality" class="evidence-note"></p><div class="evidence-export"><button type="button" class="secondary" id="download-excel">Export Excel</button><button type="button" class="secondary" id="print-evidence">Print / Save PDF</button><button type="button" class="secondary" id="download-evidence">CSV</button></div></div><p id="case-definition" class="evidence-note"></p><p id="case-row-count" class="evidence-note"></p>
               <div class="evidence-table-wrap" tabindex="0" aria-label="Scrollable case evidence"><table class="evidence-table"><thead><tr id="case-table-head"></tr></thead><tbody id="case-table-body"></tbody></table></div>
               <div id="case-analytics" hidden>
                 <div class="between analysis-heading"><h3>Explore the data</h3><div><label for="case-metric">Chart metric</label><select id="case-metric"></select></div></div>
@@ -130,13 +154,13 @@
                 <section id="pricing-scatter" class="pricing-scatter" hidden><h3>Price vs. units sold</h3><p class="evidence-note">Training observations · <span id="pricing-y-range"></span> (vertical axis)</p><div id="pricing-plot" class="pricing-plot" role="img" aria-label="Scatter plot of price and sales observations; exact values are in the evidence table"></div><p class="scatter-x-axis">Unit price · <span id="pricing-x-range"></span></p><div class="scatter-legend"><span><i class="product-a"></i> Product A</span><span><i class="product-b"></i> Product B</span></div></section>
               </div>
             </section>
-            <section id="case-challenges" class="evidence-room" hidden><div class="between"><h3>Analytical challenges</h3><span class="sample-tag" id="challenge-count"></span></div><p class="evidence-note">Answer every challenge correctly to unlock the next stage. Your selections save automatically.</p><div id="challenge-list"></div>
+            <section id="case-challenges" class="evidence-room" hidden><div class="between"><h3>Analytical challenges</h3><span class="sample-tag" id="challenge-count"></span></div><p class="evidence-note">Explore stages freely. Check and master every scored stage before submitting the case. Your selections save automatically.</p><div id="challenge-list"></div>
               <div class="mastery-actions"><button type="button" id="check-stage" class="primary">Check answers</button><span id="stage-score" class="sample-tag"></span></div>
               <div id="stage-feedback" class="mastery-feedback" role="status"></div>
             </section>
             <section id="case-results" class="evidence-room" hidden>
               <div class="between"><h3>Case assessment</h3><span class="sample-tag" id="case-result-status"></span></div>
-              <p id="case-answers-progress" class="evidence-note"></p><p class="evidence-note">Complete all scored stages and submit the investigation to earn 500 XP. Mastered cases do not award duplicate XP on replay.</p>
+              <p id="case-answers-progress" class="evidence-note"></p><p class="evidence-note">Complete all scored stages and submit the investigation to earn the case reward. Mastered cases do not award duplicate XP on replay.</p>
               <button id="submit-case" class="primary" type="button">Submit investigation</button>
               <p id="case-submit-message" class="form-message" role="status"></p>
               <div id="case-result-body"></div>
@@ -212,12 +236,26 @@
             <section id="report-preview" class="evidence-room" hidden aria-labelledby="report-preview-title">
               <div class="between"><h3 id="report-preview-title">Investigation report preview</h3><span class="sample-tag" id="report-tag">Unscored</span></div>
               <p class="evidence-note" id="report-disclaimer">This is a draft training report, not a completed or scored case.</p>
+              <div id="report-builder" class="report-builder" hidden>
+                <h3>Intelligence report builder</h3><p class="evidence-note">Select supporting evidence for your report. Your written findings and recommendations remain your own.</p>
+                <div class="evidence-filters"><div><label for="report-evidence-file">Evidence file</label><select id="report-evidence-file"></select></div><div><label for="report-evidence-metric">Chart metric</label><select id="report-evidence-metric"></select></div></div>
+                <div class="report-choices"><label><input type="checkbox" id="report-include-table"> Include evidence table</label><label><input type="checkbox" id="report-include-chart"> Include evidence chart</label><label><input type="checkbox" id="report-include-intel"> Include intelligence credibility assessments</label><label><input type="checkbox" id="report-include-secondary-chart"> Include a second analytical chart</label></div><div id="report-secondary-controls" class="evidence-filters" hidden><div><label for="report-secondary-file">Additional evidence file</label><select id="report-secondary-file"></select></div><div><label for="report-secondary-metric">Additional chart metric</label><select id="report-secondary-metric"></select></div></div>
+              </div>
               <article id="report-document" class="report-document">
                 <header class="report-heading">
                   <span>DATA INTELLIGENCE BUREAU</span>
-                  <h3>Intelligence report</h3>
-                  <p id="report-subtitle">Training investigation · Draft</p>
-                  <p id="report-detective"></p>
+                  <h3>Intelligence Report</h3>
+                  <div class="report-recipient">
+                    <p class="report-recipient-label">Submitted to</p>
+                    <p class="report-recipient-name">DG Cecil</p>
+                    <p class="report-recipient-role">Director General</p>
+                  </div>
+                  <div class="report-metadata">
+                    <p id="report-detective"></p>
+                    <p id="report-subtitle">Training investigation · Draft</p>
+                    <p id="report-date"></p>
+                  </div>
+                  <p class="report-motto"><span aria-hidden="true">◆</span> Evidence Defines the Truth. <span aria-hidden="true">◆</span></p>
                 </header>
                 <div id="report-body"></div>
                 <footer class="report-footer">Data Detective · Designed &amp; Developed by Cecil Obaid<br><span id="report-footer-text">Fictional training data. No score or XP awarded.</span></footer>
@@ -236,10 +274,11 @@
         </div>
       </section>
       <section id="notebook" class="view" hidden>
-        <h1>Field notebook</h1><p class="subhead">Record your observations and hypotheses.</p>
+        <h1>Field Notebook</h1><p class="subhead">Keep private observations, questions and leads for later reference. These notes are saved locally and do not affect XP or automatically enter your report.</p>
         <form class="panel" id="note-form">
+          <label for="note-scope">Save under</label><select id="note-scope"><option value="general">General notebook</option><option value="case" hidden>Current investigation</option></select><p id="note-context" class="note-context"></p>
           <label for="note">Your observation</label>
-          <textarea id="note" rows="4" maxlength="2000" placeholder="Write a note…" required></textarea>
+          <textarea id="note" rows="4" maxlength="2000" placeholder="Record an observation, potential lead or question…" required></textarea>
           <button class="primary" type="submit">Save observation</button>
           <p class="form-message" id="note-status" role="status"></p>
         </form>
@@ -249,23 +288,60 @@
         <h1>Achievements</h1><p class="subhead">Master cases to advance through the Bureau ranks. Clearance reflects earned XP; cases still unlock in sequence.</p>
         <ol class="ranks panel" id="rank-list">
           <li><strong>Junior Data Detective</strong><span>0 XP · Current rank</span></li>
-          <li><strong>Data Investigator</strong><span>500 XP</span></li>
-          <li><strong>Senior Data Analyst</strong><span>1,500 XP</span></li>
-          <li><strong>Lead Data Scientist</strong><span>3,000 XP</span></li>
-          <li><strong>Chief Data Investigator</strong><span>5,000 XP</span></li>
+          <li><strong>Data Detective</strong><span>1,500 XP</span></li>
+          <li><strong>Senior Data Detective</strong><span>4,500 XP</span></li>
+          <li><strong>Lead Data Investigator</strong><span>13,500 XP</span></li>
+          <li><strong>Chief Data Investigator</strong><span>20,000 XP</span></li>
         </ol>
       </section>
+      <section id="dg" class="view" hidden>
+        <h1>DG’s Desk</h1>
+        <div class="dg-profile panel">
+          <h2 class="dg-bureau-title">DATA INTELLIGENCE BUREAU</h2>
+          <div class="dg-identity">
+            <div class="dg-executive-insignia" aria-label="Four-star Director General insignia"><span class="dg-stars" aria-hidden="true">★ ★ ★ ★</span><span class="dg-insignia-rule"></span><strong>DIB</strong></div>
+            <div><h2>DG Cecil</h2><p class="dg-role">Director General</p><p class="dg-mandate">Investigative oversight &amp; analytical guidance</p></div>
+          </div>
+          <p class="dg-motto"><span aria-hidden="true">◆</span> Evidence Defines the Truth. <span aria-hidden="true">◆</span></p>
+        </div>
+        <div class="panel dg-guidance"><h2>Request investigative guidance</h2><p>Detective, how may I assist you with your investigation?</p><div id="dg-desk-controls"></div></div>
+      </section>
       <section id="profile" class="view" hidden>
-        <h1>Agent profile</h1><p class="subhead">Customize your local player profile.</p>
-        <section class="panel agent-credentials" aria-label="Agent credentials"><div><span class="eyebrow">CURRENT RANK</span><strong id="profile-rank">Junior Data Detective</strong></div><div><span class="eyebrow">INTELLIGENCE CLEARANCE</span><strong id="profile-clearance">Level 1 · Restricted</strong></div></section><form class="panel" id="profile-form">
+        <h1>Agent Profile</h1><p class="subhead">Customize your local player profile.</p>
+        <section class="panel agent-credentials" aria-label="Agent credentials"><div><span class="eyebrow">CURRENT RANK</span><strong id="profile-rank">Junior Data Detective</strong></div><div><span class="eyebrow">INTELLIGENCE CLEARANCE</span><strong id="profile-clearance">Level 1 · Restricted</strong></div></section><section class="panel profile-career"><h2>Career record</h2><div class="profile-metrics"><div><span>Cases mastered</span><strong id="profile-solved">0 / 10</strong></div><div><span>Active cases</span><strong id="profile-active">0</strong></div><div><span>Career XP</span><strong id="profile-xp">0 XP</strong></div></div><a href="#achievements">View rank progression →</a></section><form class="panel" id="profile-form">
           <label for="display-name">Display name (optional)</label>
-          <input id="display-name" type="text" maxlength="40" placeholder="Detective" autocomplete="off">
+          <div class="detective-name-field"><span class="detective-prefix" aria-hidden="true">Detective</span><input id="display-name" type="text" maxlength="40" placeholder="Enter your name" aria-label="Your name after the fixed title Detective" autocomplete="off"></div><p class="name-help">Your detective title is permanent. Add your name if you wish.</p><p class="name-preview">Display name: <strong id="agent-display-name">Detective</strong></p>
           <button class="primary" type="submit">Save profile</button>
           <p class="form-message" id="profile-status" role="status"></p>
         </form>
       </section>
     </main>
   </div>
-  <footer><strong>Designed &amp; Developed by Cecil Obaid</strong><span>© 2026 Cecil Obaid. All rights reserved. · v2.4</span></footer>
+  <footer><strong>Designed &amp; Developed by Cecil Obaid</strong><span>© 2026 Cecil Obaid. All rights reserved. · v2.5</span></footer>
+<dialog id="case-dossier-dialog" class="bureau-dialog" aria-labelledby="dossier-title">
+    <div class="dialog-head"><p id="dossier-label" class="eyebrow"></p><button class="secondary dialog-close" type="button" aria-label="Close dossier">Close ×</button></div>
+    <h2 id="dossier-title"></h2><p id="dossier-subtitle" class="dg-role"></p><div id="dossier-facts" class="mission-facts"></div>
+    <h3>Executive briefing</h3><p id="dossier-story"></p><h3>Investigation objectives</h3><ul id="dossier-objectives"></ul>
+    <p id="dossier-state" class="sample-tag"></p><button id="dossier-start" class="primary" type="button">Start investigation →</button>
+  </dialog>
+  <dialog id="dg-dialog" class="bureau-dialog dg-drawer" aria-labelledby="dg-dialog-title">
+    <div class="dialog-head"><p class="eyebrow">DG’S DESK</p><button class="secondary dialog-close" type="button" aria-label="Close guidance">Close ×</button></div>
+    <h2 id="dg-dialog-title">DG Cecil</h2><p class="dg-role">Director General · Scripted guidance</p><div id="dg-drawer-controls"></div>
+  </dialog>
+<aside id="promotion-toast" class="promotion-toast panel" role="status" hidden><div class="between"><strong>Promotion authorized by DG Cecil</strong><button type="button" class="secondary" id="promotion-dismiss" aria-label="Dismiss promotion">×</button></div><h2 id="promotion-title"></h2><p id="promotion-message"></p><a href="#profile" id="promotion-profile">View agent profile →</a></aside>
+<aside id="intel-toast" class="intel-toast" aria-labelledby="intel-toast-heading" aria-live="polite" hidden>
+  <div class="intel-toast-head">
+    <span class="mail-symbol" aria-hidden="true">✉</span>
+    <div><strong id="intel-toast-heading">Incoming Intelligence</strong><p class="mail-kicker">Bureau secure communication · Simulated</p></div>
+    <button type="button" class="secondary" id="intel-dismiss" aria-label="Review later (dismiss notification)">×</button>
+  </div>
+  <div class="intel-meta"><span id="intel-toast-tier" class="intel-tier"></span><span class="intel-unread-label">Unread</span></div>
+  <p class="mail-label">FROM</p><p id="intel-toast-text"></p>
+  <p class="mail-label">SUBJECT</p><h3 id="intel-toast-subject"></h3>
+  <p id="intel-toast-preview"></p>
+  <div class="intel-actions"><button class="primary" type="button" id="intel-review">Review Now →</button><button class="secondary" type="button" id="intel-later">Review Later</button></div>
+</aside>
+  <dialog id="intel-dialog" class="bureau-dialog dg-drawer" aria-labelledby="intel-title"><div class="dialog-head"><p class="eyebrow">DATA INTELLIGENCE BUREAU</p><button class="secondary dialog-close" type="button">Close ×</button></div><h2 id="intel-title">Intelligence inbox</h2><div id="intel-list"></div></dialog>
+  <article id="evidence-print-document" hidden></article>
 </body>
 </html>

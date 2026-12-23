@@ -1,8 +1,10 @@
 // The first game shell: navigation, a local notebook, and profile preferences.
-const pages = ["hq", "cases", "workspace", "notebook", "achievements", "profile"];
+const pages = ["hq", "cases", "workspace", "notebook", "achievements", "profile", "dg"];
 const links = document.querySelectorAll("[data-view]");
 const storageKey = "data-detective-v01";
-function emptyWorkspace(){return {stage:0,drafts:{},hypotheses:[],report:{recommendations:"",limitations:""}};}
+function emptyWorkspace(){return {stage:0,drafts:{},hypotheses:[],report:{recommendations:"",limitations:"",evidenceFile:"",metric:"",secondaryFile:"",secondaryMetric:"",includeTable:false,includeChart:false,includeIntel:false,includeSecondaryChart:false},intel:{}};}
+function normalizeAgentName(value){return typeof value==="string"?value.trim().replace(/^(?:detective(?:\s+|$))+/i,"").trim().slice(0,40):"";}
+function agentDisplayName(){return "Detective"+(state.name?" "+state.name:"");}
 function emptyCase(){return {workspace:emptyWorkspace(),started:false,answers:{},best:0,last:null,seed:null,attempt:0,gate:0,checks:{}};}
 let state = {notes:[],name:"",trainingScores:{},workspace:emptyWorkspace(),mode:"training",cases:{case001:emptyCase(),case002:emptyCase(),case003:emptyCase(),case004:emptyCase(),case005:emptyCase(),case006:emptyCase(),case007:emptyCase(),case008:emptyCase(),case009:emptyCase(),case010:emptyCase()}};
 function isCase(){return Object.hasOwn(state.cases,state.mode);}
@@ -21,7 +23,7 @@ function restoreCase(raw,allowed){
  if(raw.checks&&typeof raw.checks==="object")for(let i=1;i<=4;i++){
    const check=raw.checks[i];if(Array.isArray(check)&&check.length===10&&check.every(v=>v===0||v===50))c.checks[i]=check;
  }
- c.workspace.stage=Math.min(c.workspace.stage,c.gate);
+ // Preserve the freely selected stage across reloads.
  return c;
 }
 function caseUnlocked(mode){
@@ -35,6 +37,11 @@ function restoreWorkspace(raw,allowed) {
   for(let i=0;i<6;i++)if(typeof raw.drafts?.[i]==="string")w.drafts[i]=raw.drafts[i].slice(0,4000);
   if(Array.isArray(raw.hypotheses))w.hypotheses=raw.hypotheses.slice(0,5).filter(h=>h&&typeof h==="object").map(h=>normalizeHypothesis(h,allowed));
   for(const key of ["recommendations","limitations"])if(typeof raw.report?.[key]==="string")w.report[key]=raw.report[key].slice(0,4000);
+  for(const key of ["evidenceFile","metric","secondaryFile","secondaryMetric"])if(typeof raw.report?.[key]==="string")w.report[key]=raw.report[key].slice(0,100);
+  for(const key of ["includeTable","includeChart","includeIntel","includeSecondaryChart"])w.report[key]=raw.report?.[key]===true;
+  if(raw.intel&&typeof raw.intel==="object")for(const key of ["1","2","3"]){
+    const item=raw.intel[key];if(item&&typeof item==="object")w.intel[key]={read:item.read===true,dismissedToast:item.dismissedToast!==false,receivedAt:typeof item.receivedAt==="string"&&Number.isFinite(Date.parse(item.receivedAt))?item.receivedAt:null,assessment:["unverified","verified","incomplete","contradicted"].includes(item.assessment)?item.assessment:"unverified"};
+  }
   return w;
 }
 
@@ -60,7 +67,7 @@ try {
         if (Number.isInteger(value) && value>0 && value<=500) state.trainingScores[key]=value;
       }
     }
-    state.name = typeof saved.name === "string" ? saved.name.slice(0, 40) : "";
+    state.name = normalizeAgentName(saved.name);
     state.notes = Array.isArray(saved.notes)
       ? saved.notes.filter(n => n && typeof n.text === "string" && typeof n.date === "string")
       : [];
@@ -86,11 +93,35 @@ function navigate() {
     if (link.dataset.view === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  document.getElementById("intel-toast").hidden=true;
   if (page === "workspace") renderWorkspace();
+  if (page === "notebook") {setupNotebook();renderNotes();}
   renderCareer();
   window.scrollTo(0, 0);
+  requestAnimationFrame(()=>window.scrollTo(0,0));
+
 }
 
+function notebookContext(){
+ return isCase()?{caseId:state.mode,attempt:currentCase().attempt,seed:currentCase().seed,stage:currentWorkspace().stage}:null;
+}
+function noteContextLabel(context){
+ if(!context||!Object.hasOwn(state.cases,context.caseId))return "General notebook";
+ const cfg=caseConfigs[context.caseId],stage=stages[context.stage];
+ return cfg.number+" · "+cfg.title+" · Attempt "+(Number.isInteger(context.attempt)?context.attempt:"—")+(stage?" · "+stage.title:"");
+}
+function setupNotebook(){
+ const select=document.getElementById("note-scope"),ctx=notebookContext();
+ select.replaceChildren();
+ const general=caseElement("option","General notebook");general.value="general";select.append(general);
+ if(ctx){const opt=caseElement("option","Current investigation");opt.value="case";select.append(opt);}
+ select.value=ctx?"case":"general";updateNotebookContext();
+}
+function updateNotebookContext(){
+ const ctx=document.getElementById("note-scope").value==="case"?notebookContext():null;
+ document.getElementById("note-context").textContent=noteContextLabel(ctx);
+}
+document.getElementById("note-scope").addEventListener("change",updateNotebookContext);
 function renderNotes() {
   const list = document.getElementById("notes");
   list.replaceChildren();
@@ -106,7 +137,8 @@ function renderNotes() {
     date.textContent = new Date(item.date).toLocaleString();
     const text = document.createElement("div");
     text.textContent = item.text;
-    card.append(date, text);
+    const context=caseElement("p",noteContextLabel(item.context));context.className="saved-note-context";
+    card.append(context,date, text);
     list.append(card);
   }
 }
@@ -114,7 +146,8 @@ function renderNotes() {
 function renderProfile() {
   document.getElementById("display-name").value = state.name;
   document.getElementById("welcome").textContent =
-    "Welcome, " + (state.name || "Detective") + ". Every dataset tells a story.";
+    "Welcome to the Bureau, " + agentDisplayName() + ".";
+  document.getElementById("agent-display-name").textContent=agentDisplayName();
 }
 
 document.getElementById("note-form").addEventListener("submit", event => {
@@ -122,7 +155,7 @@ document.getElementById("note-form").addEventListener("submit", event => {
   const input = document.getElementById("note");
   const observation = input.value.trim();
   if (!observation) return;
-  state.notes.push({ text: observation, date: new Date().toISOString() });
+  state.notes.push({ text: observation, date: new Date().toISOString(), context:document.getElementById("note-scope").value==="case"?notebookContext():null });
   const saved = saveState();
   input.value = "";
   renderNotes();
@@ -132,7 +165,7 @@ document.getElementById("note-form").addEventListener("submit", event => {
 
 document.getElementById("profile-form").addEventListener("submit", event => {
   event.preventDefault();
-  state.name = document.getElementById("display-name").value.trim();
+  state.name = normalizeAgentName(document.getElementById("display-name").value);
   const saved = saveState();
   renderProfile();
   document.getElementById("profile-status").textContent = saved
@@ -150,29 +183,7 @@ const stages = [
 ];
 const stageDraft = document.getElementById("stage-draft");
 const stageStatus = document.getElementById("stage-status");
-function renderWorkspace() {
-  const step = currentWorkspace().stage;
-  const active=isCase();
-  document.getElementById("workspace-eyebrow").textContent=active?activeConfig().number.toUpperCase()+" · "+(currentCase().last?"ATTEMPT SUBMITTED":"ACTIVE INVESTIGATION"):"TRAINING WORKSPACE";
-  const heading=document.getElementById("workspace-heading");
-  heading.textContent=active?activeConfig().title:"Investigation workspace";
-  if(active){
-    const subtitle=caseElement("span"," – "+activeConfig().subtitle);
-    subtitle.className="case-subtitle";
-    heading.append(subtitle);
-  }
-  document.getElementById("workspace-subhead").textContent=active?activeConfig().subhead:"Practice the investigation workflow with sample evidence.";
-  document.getElementById("workspace-policy").textContent=active?"Earn 500 XP by mastering every challenge and submitting the case.":"Practice mode does not award player XP.";
-  document.querySelectorAll(".dynamic-mode").forEach(e=>e.textContent=active?activeConfig().number:"Training mode");
-  if(active&&step===0){
-    const c=activeConfig();document.getElementById("brief-case-label").textContent=c.number;document.getElementById("brief-difficulty").textContent=c.difficulty||"Beginner";
-    document.getElementById("brief-story").textContent=c.story;document.getElementById("brief-evidence-count").textContent=Object.keys(c.files).length;
-    const objectives=document.getElementById("brief-objectives");objectives.replaceChildren();
-    c.objectives.forEach(o=>objectives.append(caseElement("li",o)));
-  }
-  document.getElementById("variant-strip").hidden=!active;
-  if(active)document.getElementById("variant-label").textContent="Attempt "+currentCase().attempt+" · Evidence set "+(currentCase().seed===null?"Original":currentCase().seed.toString(16).toUpperCase().padStart(8,"0"))+(currentCase().last?" · Submitted":"");
-  const stage = stages[step];
+function renderStageRail(step,active){
   const list = document.getElementById("stage-list");
   list.replaceChildren();
   stages.forEach((item,index) => {
@@ -184,15 +195,37 @@ function renderWorkspace() {
     button.append(number, document.createTextNode(item.title));
     if (index === step) button.setAttribute("aria-current","step");
     if(active){
-      const locked=index>currentCase().gate;
-      button.disabled=locked;
-      if(locked){button.classList.add("stage-locked");button.append(caseElement("small","Locked"));}
-      else if(index<currentCase().gate&&index>0&&(!currentCase().last||currentCase().last.score===500)){button.classList.add("stage-mastered");button.append(caseElement("small","✓"));}
+      if(index>0&&index<5&&stageMastered(index)){button.classList.add("stage-mastered");button.append(caseElement("small","✓"));button.setAttribute("aria-label",item.title+" · Mastered");}
     }
     button.addEventListener("click",()=>changeStage(index));
     li.append(button);
     list.append(li);
   });
+}
+function renderWorkspace() {
+  const step = currentWorkspace().stage;
+  const active=isCase();
+  document.getElementById("workspace-eyebrow").textContent=active?activeConfig().number.toUpperCase()+" · "+(currentCase().last?"ATTEMPT SUBMITTED":"ACTIVE INVESTIGATION"):"TRAINING WORKSPACE";
+  const heading=document.getElementById("workspace-heading");
+  heading.textContent=active?activeConfig().title:"Investigation Workspace";
+  if(active){
+    const subtitle=caseElement("span",activeConfig().subtitle);
+    subtitle.className="case-subtitle";
+    heading.append(subtitle);
+  }
+  document.getElementById("workspace-subhead").textContent=active?activeConfig().subhead:"Practice the investigation workflow with fictional, four-month sample evidence. Training does not award career XP.";
+  document.getElementById("workspace-policy").textContent=active?"Earn "+rewardForCase(state.mode).toLocaleString()+" XP by mastering every challenge and submitting the case.":"Practice mode does not award player XP.";
+  document.querySelectorAll(".dynamic-mode").forEach(e=>e.textContent=active?activeConfig().number:"Training mode");
+  if(active&&step===0){
+    const c=activeConfig();document.getElementById("brief-case-label").textContent=c.number;document.getElementById("brief-difficulty").textContent=c.difficulty||"Beginner";
+    document.getElementById("brief-reward").textContent=rewardForCase(state.mode).toLocaleString()+" XP";document.getElementById("brief-story").textContent=c.story;document.getElementById("brief-evidence-count").textContent=Object.keys(c.files).length;
+    const objectives=document.getElementById("brief-objectives");objectives.replaceChildren();
+    c.objectives.forEach(o=>objectives.append(caseElement("li",o)));
+  }
+  document.getElementById("variant-strip").hidden=!active;
+  if(active)document.getElementById("variant-label").textContent="Attempt "+currentCase().attempt+" · Evidence set "+(currentCase().seed===null?"Original":currentCase().seed.toString(16).toUpperCase().padStart(8,"0"))+(currentCase().last?" · Submitted":"");
+  const stage = stages[step];
+  renderStageRail(step,active);
   document.getElementById("stage-number").textContent = "STAGE " + (step+1) + " OF 6";
   document.getElementById("stage-title").textContent = stage.title;
   document.getElementById("stage-description").textContent = active&&step===5?"Review your mastered challenges and submit the investigation to earn XP.":stage.description;
@@ -220,13 +253,13 @@ function renderWorkspace() {
     renderInvestigationRecord(document.getElementById("report-context-body"));
     for (const key of ["recommendations","limitations"]) document.getElementById("report-"+key).value = currentWorkspace().report[key];
   }
-  document.getElementById("scoring-lab").hidden = active||step !== 5;
+  document.getElementById("scoring-lab").hidden = active||step !== 5||!new URLSearchParams(location.search).has("debug");
+  updateIntelligence();
   if (step === 5) { renderReport(); if(!active)renderScoringLab(); }
   document.getElementById("previous-stage").disabled = step === 0;
   const next=document.getElementById("next-stage");
-  const locked=active&&step>=1&&step<=4&&step>=currentCase().gate;
-  next.disabled=locked;
-  next.textContent=step===5?"Return to Case Files →":locked?"Next stage · Locked":active&&step===0?"Begin investigation →":"Next stage →";
+  next.disabled=false;
+  next.textContent=step===5?"Return to Case Files →":active&&step===0?"Begin investigation →":"Next stage →";
   const mastery=document.getElementById("mastery-progress");mastery.hidden=!active;
   if(active)mastery.textContent=currentCase().last?"Submitted · "+currentCase().last.score+" / 500":masteryPoints()+" / 500 points mastered";
 
@@ -247,7 +280,7 @@ function storeDraft() {
   return saved;
 }
 function changeStage(index) {
-  if(isCase()&&index>currentCase().gate)return;
+  if(isCase()&&index>0&&currentCase().gate===0)currentCase().gate=1;
   storeDraft();
   currentWorkspace().stage = Math.max(0,Math.min(stages.length-1,index));
   saveState();
@@ -301,11 +334,11 @@ function renderEvidence() {
   const head=document.getElementById("evidence-head"), body=document.getElementById("evidence-body");
   head.replaceChildren(); body.replaceChildren();
   const labels=channelMode?["Month","Channel","Visits","Completed","Rate"]:["Month","Visits","Completed","Rate"];
-  labels.forEach(label=>{const th=document.createElement("th");th.scope="col";th.textContent=label;head.append(th);});
+  labels.forEach((label,i)=>{const th=document.createElement("th");th.scope="col";th.textContent=label;if(i>=(channelMode?2:1))th.className="numeric";head.append(th);});
   rows.forEach(r=>{
     const tr=document.createElement("tr");
     const values=[r.month,...(channelMode?[r.channel]:[]),r.visits,r.completed,formatValue(completionRate(r),"rate")];
-    values.forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});
+    values.forEach((value,i)=>{const td=document.createElement("td");td.textContent=value;if(i>=(channelMode?2:1))td.className="numeric";tr.append(td);});
     body.append(tr);
   });
   document.getElementById("evidence-count").textContent=rows.length+" rows shown";
@@ -438,13 +471,15 @@ function renderInvestigationRecord(parent) {
 }
 function renderReport() {
   const body=document.getElementById("report-body");
-  document.getElementById("report-detective").textContent="Prepared by: "+(state.name.trim()||"Detective");
+  document.getElementById("report-detective").textContent="Prepared by: "+agentDisplayName();
+  document.getElementById("report-date").textContent="Report date: "+new Date().toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});
   document.getElementById("report-tag").textContent=isCase()?activeConfig().number:"Unscored";
-  document.getElementById("report-subtitle").textContent=isCase()?activeConfig().number+" · "+activeConfig().title+" – "+activeConfig().subtitle+" · Attempt "+currentCase().attempt+" · Evidence "+(currentCase().seed===null?"Original":currentCase().seed.toString(16).toUpperCase().padStart(8,"0")):"Training investigation · Draft";
+  document.getElementById("report-subtitle").textContent=isCase()?activeConfig().number+" · "+activeConfig().title+" – "+activeConfig().subtitle+" · "+(currentCase().last?"Submitted assessment":"Draft report")+" · Attempt "+currentCase().attempt+" · Evidence "+(currentCase().seed===null?"Original":currentCase().seed.toString(16).toUpperCase().padStart(8,"0")):"Training investigation · Draft";
   document.getElementById("report-disclaimer").textContent=isCase()?"Your written report is separate from the scored challenges.":"This is a draft training report, not a completed or scored case.";
   document.getElementById("report-footer-text").textContent=isCase()?"Fictional case data · Educational simulation.":"Fictional training data. No score or XP awarded.";
   renderInvestigationRecord(body);
-  if(isCase()&&currentCase().last)reportSection(body,"Latest submitted challenge score",currentCase().last.score+" / 500 (mastery XP: "+(currentCase().best===500?500:0)+")");
+  renderReportBuilder(body);
+  if(isCase()&&currentCase().last)reportSection(body,"Latest submitted challenge score",currentCase().last.score+" / 500 (mastery XP: "+awardForMastery(state.mode,currentCase().best).toLocaleString()+")");
   reportSection(body,"Final conclusion",currentWorkspace().drafts[4]||"");
   reportSection(body,"Recommendations",currentWorkspace().report.recommendations);
   reportSection(body,"Limitations and uncertainty",currentWorkspace().report.limitations);
@@ -464,12 +499,18 @@ document.getElementById("print-report").addEventListener("click",()=>{
 // Reusable score and progression calculations. Presets are test fixtures only.
 const rubric = ["Evidence identification","Data accuracy","Analytical reasoning","Final conclusion","Limitations and uncertainty"];
 const evaluationPresets = {full:[100,100,100,100,100],partial:[80,60,70,60,30],zero:[0,0,0,0,0]};
+const caseRewards=Object.freeze([500,500,500,1000,1000,1000,3000,3000,3000,6500]);
+const MAX_CAREER_XP=caseRewards.reduce((sum,n)=>sum+n,0);
+function rewardForCase(id){const n=Number(String(id).match(/(?:case|test-)(\d+)$/)?.[1]);return caseRewards[n-1]||0;}
+function awardForMastery(id,best){return best===500?rewardForCase(id):0;}
+const tierDefinitions=[{name:"Beginner",count:3},{name:"Intermediate",count:3},{name:"Advanced",count:3},{name:"Expert",count:1}];
+const tierThresholds=[0,3,6,9,10].map(n=>caseRewards.slice(0,n).reduce((a,b)=>a+b,0));
 const ranks = [
   {xp:0,name:"Junior Data Detective",level:1,clearance:"Restricted"},
-  {xp:500,name:"Data Investigator",level:2,clearance:"Confidential"},
-  {xp:1500,name:"Senior Data Analyst",level:3,clearance:"Secret"},
-  {xp:3000,name:"Lead Data Scientist",level:4,clearance:"Top Secret"},
-  {xp:5000,name:"Chief Data Investigator",level:5,clearance:"Eyes Only"}
+  {xp:tierThresholds[1],name:"Data Detective",level:2,clearance:"Confidential"},
+  {xp:tierThresholds[2],name:"Senior Data Detective",level:3,clearance:"Secret"},
+  {xp:tierThresholds[3],name:"Lead Data Investigator",level:4,clearance:"Top Secret"},
+  {xp:MAX_CAREER_XP,name:"Chief Data Investigator",level:5,clearance:"Eyes Only"}
 ];
 function scoreEvaluation(points) {
   if (!Array.isArray(points) || points.length!==rubric.length || points.some(p=>!Number.isInteger(p)||p<0||p>100)) throw new Error("Invalid evaluation points");
@@ -481,10 +522,10 @@ function bestScoreAward(previous,score) {
   return {best,earned:best-previous};
 }
 function progressionFor(scores) {
-  const xp=Object.values(scores).reduce((total,score)=>total+score,0);
+  const xp=Object.entries(scores).reduce((total,[id,score])=>total+awardForMastery(id,score),0);
   const index=ranks.reduce((last,r,i)=>xp>=r.xp?i:last,0);
   const rank=ranks[index], next=ranks[index+1]||null;
-  return {xp,rank,next,progress:next?xp-rank.xp:rank.xp,max:next?next.xp-rank.xp:rank.xp};
+  return {xp,rank,next,progress:xp,max:next?next.xp:MAX_CAREER_XP};
 }
 const testCase=document.getElementById("test-case");
 for(let i=1;i<=10;i++) {
@@ -495,14 +536,14 @@ function getTestResult() {
   const points=evaluationPresets[document.getElementById("test-result").value]||evaluationPresets.full;
   const score=scoreEvaluation(points);
   const previous=state.trainingScores[testCase.value]||0;
-  return {points,score,previous,...bestScoreAward(previous,score)};
+  const best=Math.max(previous,score);return {points,score,previous,best,earned:awardForMastery(testCase.value,best)-awardForMastery(testCase.value,previous)};
 }
 function renderScoringLab() {
   const progress=progressionFor(state.trainingScores);
   document.getElementById("test-xp").textContent=progress.xp.toLocaleString()+" XP";
   document.getElementById("test-rank").textContent=progress.rank.name;
   document.getElementById("test-next-rank").textContent=progress.next?"Next: "+progress.next.name:"Highest rank achieved";
-  document.getElementById("test-next-xp").textContent=progress.next?progress.xp.toLocaleString()+" / "+progress.next.xp.toLocaleString()+" XP":"5,000 / 5,000 XP";
+  document.getElementById("test-next-xp").textContent=progress.next?progress.xp.toLocaleString()+" / "+progress.next.xp.toLocaleString()+" XP":MAX_CAREER_XP.toLocaleString()+" / "+MAX_CAREER_XP.toLocaleString()+" XP";
   const bar=document.getElementById("test-rank-progress");bar.max=progress.max;bar.value=progress.progress;
   const result=getTestResult();
   const breakdown=document.getElementById("score-breakdown");breakdown.replaceChildren();
@@ -512,7 +553,7 @@ function renderScoringLab() {
     row.append(name,value);breakdown.append(row);
   });
   document.getElementById("test-score").textContent=result.score+" / 500";
-  document.getElementById("test-award-info").textContent="Previous best: "+result.previous+" XP · New test XP available: "+result.earned;
+  document.getElementById("test-award-info").textContent="Previous best assessment: "+result.previous+" / 500 · New test XP available: "+result.earned;
   document.getElementById("award-test-xp").disabled=result.earned===0;
   document.getElementById("reset-test-xp").disabled=progress.xp===0;
 }
@@ -604,22 +645,41 @@ function renderCaseEvidence(resetMetric=false){
  const periodSelect=document.getElementById("case-month"),previousPeriod=periodSelect.value;
  const availablePeriods=[...new Set(source.map(r=>r.month))];
  periodSelect.replaceChildren();
- [["all","All "+(activeConfig().periods?"periods":"months")],...availablePeriods.map(m=>[m,m])].forEach(([value,label])=>{const o=caseElement("option",label);o.value=value;periodSelect.append(o);});
+ [["all","All "+(activeConfig().periods&&state.mode!=="case001"?"periods":"months")],...availablePeriods.map(m=>[m,m])].forEach(([value,label])=>{const o=caseElement("option",label);o.value=value;periodSelect.append(o);});
  periodSelect.value=availablePeriods.includes(previousPeriod)?previousPeriod:"all";
  const period=periodSelect.value,device=document.getElementById("case-device").value;
  const segmentKey=activeConfig().segmentKey;
  const byDevice=Object.hasOwn(source[0],segmentKey);
  document.getElementById("case-device-field").hidden=!byDevice;
  const rows=source.filter(r=>(period==="all"||r.month===period)&&(!byDevice||device==="all"||device===r[segmentKey]));
- document.getElementById("case-definition").textContent=activeConfig().data.definitions[config.def];
+ document.getElementById("case-definition").textContent=activeConfig().data.definitions[config.def]+(state.mode==="case001"?" Calendar-year evidence: January–August baseline; scored comparisons focus on September–December.":"");
  document.getElementById("case-row-count").textContent=rows.length+" rows shown";
+ const missing=rows.reduce((n,row)=>n+Object.values(row).filter(v=>v===null||v===undefined||v==="").length,0);
+ const duplicate=rows.length-new Set(rows.map(row=>JSON.stringify(row))).size;
+ document.getElementById("case-quality").textContent=rows.length+" records · "+missing+" missing cells · "+duplicate+" exact duplicate rows";
+ const filename=activeConfig().number.replace(" ","-")+"-"+id;
+ for(const key of ["download-evidence","download-excel","print-evidence"])document.getElementById(key).disabled=!rows.length;
+ const exportKeys=[...Object.keys(source[0]),...config.metrics.filter(m=>ratioMetrics[m])];
+ const exportRows=rows.map(r=>Object.fromEntries(exportKeys.map(k=>[k,ratioMetrics[k]?caseMetric([r],k):r[k]])));
+ const metadata=[
+  ["Case",activeConfig().number+" · "+activeConfig().title],["Evidence file",config.label],
+  ["Attempt",currentCase().attempt],["Variation",currentCase().seed===null?"Original":currentCase().seed.toString(16).toUpperCase().padStart(8,"0")],
+  ["Period filter",period],["Segment filter",byDevice?device:"Not applicable"],["Records",rows.length],
+  ["Missing cells (source)",missing],["Exact duplicate rows (source)",duplicate],
+  ["Definition",document.getElementById("case-definition").textContent],
+  ["Notice","Fictional data · Calculated rate columns use the units in the evidence definition."]
+ ];
+ document.getElementById("download-evidence").onclick=()=>downloadCSV(exportRows,filename+".csv");
+ document.getElementById("download-excel").onclick=()=>downloadExcel(exportRows,exportKeys,metadata,filename+".xlsx");
+ document.getElementById("print-evidence").onclick=()=>printEvidence(exportRows,exportKeys,metadata);
  const columns=[...Object.keys(source[0]),...config.metrics.filter(m=>ratioMetrics[m])];
  const head=document.getElementById("case-table-head"),body=document.getElementById("case-table-body");
  head.replaceChildren();body.replaceChildren();
- columns.forEach(k=>{const th=caseElement("th",metricLabels[k]);th.scope="col";head.append(th);});
+ const numericColumn=k=>Boolean(ratioMetrics[k])||source.some(r=>typeof r[k]==="number");
+ columns.forEach(k=>{const th=caseElement("th",metricLabels[k]);th.scope="col";if(numericColumn(k))th.className="numeric";head.append(th);});
  rows.forEach(r=>{
   const tr=caseElement("tr");
-  columns.forEach(k=>tr.append(caseElement("td",ratioMetrics[k]?caseFormat(caseMetric([r],k),k):typeof r[k]==="number"?caseFormat(r[k],k):r[k])));
+  columns.forEach(k=>{const td=caseElement("td",ratioMetrics[k]?caseFormat(caseMetric([r],k),k):typeof r[k]==="number"?caseFormat(r[k],k):r[k]);if(numericColumn(k))td.className="numeric";tr.append(td);});
   body.append(tr);
  });
  const select=document.getElementById("case-metric");
@@ -690,10 +750,14 @@ function renderChallenges(step){
    const prompt=caseElement("option","Select an answer");prompt.value="";input.append(prompt);
    q.options.forEach((v,j)=>{const o=caseElement("option",v);o.value=String(j);input.append(o);});
   }
-  input.value=currentCase().answers[i]||"";input.disabled=Boolean(currentCase().last)||step<currentCase().gate;
+  input.value=currentCase().answers[i]||"";input.disabled=Boolean(currentCase().last);
   input.addEventListener(q.numeric?"input":"change",()=>{
-   if(currentCase().last||step<currentCase().gate)return;
-   currentCase().answers[i]=input.value.slice(0,30);saveHypotheses();
+   if(currentCase().last)return;
+   const value=input.value.slice(0,30);
+   if(currentCase().answers[i]!==value){currentCase().answers[i]=value;delete currentCase().checks[step];}
+   saveHypotheses();
+   renderStageRail(step,true);
+   document.getElementById("mastery-progress").textContent=masteryPoints()+" / 500 points mastered";
    document.getElementById("challenge-count").textContent=answeredCount()+" / 10 answered";
    updateMasteryCheck(step);
   });
@@ -704,16 +768,16 @@ function renderChallenges(step){
 }
 function renderCaseResults(){
  const count=answeredCount();
- document.getElementById("case-answers-progress").textContent=count+" of 10 challenges answered. "+(currentCase().last?"This variation has been submitted. Start a new variation for another scored attempt.":"All scored stages must be mastered before submission.");
- document.getElementById("submit-case").disabled=count!==10||currentCase().gate!==5||Boolean(currentCase().last);
+ document.getElementById("case-answers-progress").textContent=count+" of 10 challenges answered. "+(currentCase().last?"This variation has been submitted. Start a new variation for another scored attempt.":"All four scored stages (02–05) must be checked and mastered before submission. You may return to them in any order.");
+ document.getElementById("submit-case").disabled=count!==10||!allStagesMastered()||Boolean(currentCase().last);
  document.getElementById("submit-case").textContent=currentCase().last?"Investigation submitted":"Submit investigation";
  document.getElementById("case-result-status").textContent=currentCase().last?(currentCase().last.score===500?"Case mastered":"Historical attempt"):"Awaiting submission";
  const target=document.getElementById("case-result-body");target.replaceChildren();
  if(!currentCase().last)return;
  const box=caseElement("div");box.className="case-result-summary";
- box.append(caseElement("strong",currentCase().last.score+" / 500"),caseElement("p","Latest submitted score · Mastery XP: "+(currentCase().best===500?500:0)+" · "+(currentCase().last.score===500?"Mastered":"Historical score; start a new variation to master it")));
+ box.append(caseElement("strong",currentCase().last.score+" / 500"),caseElement("p","Latest submitted score · Mastery XP: "+awardForMastery(state.mode,currentCase().best).toLocaleString()+" · "+(currentCase().last.score===500?"Mastered":"Historical score; start a new variation to master it")));
  target.append(box);
- if(state.mode==="case010"&&careerComplete()){const complete=caseElement("div");complete.className="case-result-summary career-final";complete.append(caseElement("strong","Chief Data Investigator"),caseElement("p","All ten investigations mastered · 5,000 XP · Level 5 — Eyes Only."));target.append(complete);}
+ if(state.mode==="case010"&&careerComplete()){const complete=caseElement("div");complete.className="case-result-summary career-final";complete.append(caseElement("strong","Chief Data Investigator"),caseElement("p","All ten investigations mastered · "+MAX_CAREER_XP.toLocaleString()+" XP · Level 5 — Eyes Only."));target.append(complete);}
  rubric.forEach((label,i)=>{
   const row=caseElement("div");row.className="case-rubric-row";
   row.append(caseElement("span",label),caseElement("strong",(currentCase().last.points[i*2]+currentCase().last.points[i*2+1])+" / 100"));target.append(row);
@@ -727,29 +791,52 @@ function renderCaseResults(){
  target.append(details);
 }
 document.getElementById("submit-case").addEventListener("click",()=>{
- if(!isCase()||answeredCount()!==10||currentCase().last||currentWorkspace().stage!==5||currentCase().gate!==5)return;
+ if(!isCase()||answeredCount()!==10||currentCase().last||currentWorkspace().stage!==5||!allStagesMastered())return;
  const points=evaluateCase(currentCase().answers),score=scoreEvaluation(rubric.map((_,i)=>points[2*i]+points[2*i+1]));
  if(score!==500)return;
- const earned=currentCase().best===500?0:500;
+ const previousRank=careerProgress().rank;
+ const earned=currentCase().best===500?0:rewardForCase(state.mode);
  currentCase().best=500;currentCase().last={points,score};const saved=saveState();
  renderWorkspace();renderCareer();
- document.getElementById("case-submit-message").textContent=(earned?"+500 XP earned. Case mastered.":"Case mastered again; no duplicate XP awarded.")+(saved?"":" Saved for this session only.");
+ if(earned&&careerProgress().rank.level>previousRank.level)showPromotion(careerProgress().rank);
+ document.getElementById("case-submit-message").textContent=(earned?"+"+earned.toLocaleString()+" XP earned. Case mastered.":"Case mastered again; no duplicate XP awarded.")+(saved?"":" Saved for this session only.");
 });
 function careerComplete(){return Object.values(state.cases).length===10&&Object.values(state.cases).every(c=>c.best===500);}
+function careerProgress(){return progressionFor(Object.fromEntries(Object.entries(state.cases).map(([id,c])=>[id,c.best===500?500:0])));}
+function showPromotion(rank){
+ document.getElementById("promotion-title").textContent=rank.name;
+ document.getElementById("promotion-message").textContent="Congratulations, "+agentDisplayName()+". Your mastery has earned Level "+rank.level+" · "+rank.clearance+" clearance. — DG Cecil";
+ document.getElementById("promotion-toast").hidden=false;document.getElementById("intel-toast").hidden=true;
+}
 function renderCareer(){
  const cases=Object.values(state.cases);
- const p=progressionFor(Object.fromEntries(Object.entries(state.cases).map(([id,c])=>[id,c.best===500?500:0])));
+ const p=careerProgress();
+ document.getElementById("hq-case-count").textContent=caseRewards.length;
+ document.getElementById("hq-tier-count").textContent=tierDefinitions.length;
+ document.getElementById("hq-stage-count").textContent=stages.length;
+ document.getElementById("hq-max-xp").textContent=MAX_CAREER_XP.toLocaleString();
+ document.getElementById("career-max-xp").textContent=MAX_CAREER_XP.toLocaleString();
+ document.getElementById("profile-solved").textContent=cases.filter(c=>c.best===500).length+" / "+caseRewards.length;
+ document.getElementById("profile-active").textContent=cases.filter(c=>c.started&&c.best<500).length;
+ document.getElementById("profile-xp").textContent=p.xp.toLocaleString()+" XP";
+ const rewardList=document.getElementById("difficulty-rewards");rewardList.replaceChildren();
+ let offset=0;
+ for(const tier of tierDefinitions){
+  const el=caseElement("article");if(tier.name==="Expert")el.className="expert-reward";
+  el.append(caseElement("span",tier.name),caseElement("strong",caseRewards[offset].toLocaleString()+" XP"),caseElement("small","Per case · "+tier.count+" "+(tier.count===1?"case":"cases")));
+  rewardList.append(el);offset+=tier.count;
+ }
  document.getElementById("header-player-rank").textContent=p.rank.name;
  const clearance="Level "+p.rank.level+" · "+p.rank.clearance;
  document.getElementById("header-clearance").textContent=clearance;
  document.getElementById("hq-clearance").textContent="Clearance "+clearance;
  document.getElementById("profile-rank").textContent=p.rank.name;
  document.getElementById("profile-clearance").textContent=clearance;
- document.getElementById("hq-xp").textContent=p.xp+" XP";
+ document.getElementById("hq-xp").textContent=p.xp.toLocaleString()+" XP";
  document.getElementById("hq-solved").textContent=String(cases.filter(c=>c.best===500).length);
  document.getElementById("career-complete").hidden=!careerComplete();
  document.getElementById("hq-active").textContent=String(cases.filter(c=>c.started&&c.best<500).length);
- document.getElementById("hq-progress-text").textContent=p.xp+" / "+(p.next?p.next.xp:5000)+" XP";
+ document.getElementById("hq-progress-text").textContent=p.xp.toLocaleString()+" / "+(p.next?p.next.xp:MAX_CAREER_XP).toLocaleString()+" XP";
  document.getElementById("hq-next-rank").textContent=p.next?"Next rank: "+p.next.name:"Highest rank achieved";
  const bar=document.getElementById("hq-progress");bar.max=p.max;bar.value=p.progress;
  const list=document.getElementById("rank-list");list.replaceChildren();
@@ -764,7 +851,12 @@ function renderCareer(){
   const locked=!caseUnlocked(id);
   const status=document.getElementById("case-status"+suffix);
   status.dataset.state=locked?"locked":c.best===500?"mastered":c.started?"active":"available";
-  status.textContent=locked?"Locked · Master Case "+String(Number(id.slice(4))-1).padStart(3,"0")+" first":c.best===500?"Mastered · 500 XP":c.started?(c.best>0?"In progress · Historical best "+c.best+"/500":"In progress"):"Available";
+  status.textContent=locked?"Locked · Master Case "+String(Number(id.slice(4))-1).padStart(3,"0")+" first":c.best===500?"Mastered · "+rewardForCase(id).toLocaleString()+" XP":c.started?(c.best>0?"In progress · Historical best "+c.best+"/500":"In progress"):"Available";
+  const card=status.closest("article");
+  card.dataset.caseState=status.dataset.state;
+  card.querySelector(".case-reward").textContent=rewardForCase(id).toLocaleString()+" XP";
+  const title=card.querySelector(".case-title-box");
+  title.setAttribute("aria-label",(locked?"View dossier for ":"Open investigation: ")+title.textContent.trim());
   document.getElementById("open-case"+suffix).disabled=locked;
   document.getElementById("open-case"+suffix).textContent=locked?"Locked":c.started?(c.last?"Review investigation →":"Resume investigation →"):"Start investigation →";
   document.getElementById("new-case"+suffix).hidden=locked||!c.started;
@@ -772,7 +864,7 @@ function renderCareer(){
 }
 function switchMode(mode){
  if(mode!=="training"&&!caseUnlocked(mode))return;
- storeDraft();state.mode=mode;if(isCase()){
+ storeDraft();document.getElementById("intel-toast").hidden=true;state.mode=mode;if(isCase()){
   if(!currentCase().started)beginVariation(currentCase());
   setupCaseFilters();
  }
@@ -789,6 +881,9 @@ document.getElementById("open-case-007").addEventListener("click",()=>switchMode
 document.getElementById("open-case-008").addEventListener("click",()=>switchMode("case008"));
 document.getElementById("open-case-009").addEventListener("click",()=>switchMode("case009"));
 document.getElementById("open-case-010").addEventListener("click",()=>switchMode("case010"));
+document.getElementById("hq-training").addEventListener("click",event=>{event.preventDefault();switchMode("training");});
+document.getElementById("promotion-dismiss").addEventListener("click",()=>{document.getElementById("promotion-toast").hidden=true;updateIntelligence();});
+document.getElementById("promotion-profile").addEventListener("click",()=>{document.getElementById("promotion-toast").hidden=true;});
 document.getElementById("open-training").addEventListener("click",event=>{event.preventDefault();switchMode("training");});
 
 const hotelData={"evidence":{"hotel_monthly":[{"month":"January","available_rooms":3100,"sold_rooms":2480,"revenue":342600},{"month":"February","available_rooms":2800,"sold_rooms":2128,"revenue":296160},{"month":"March","available_rooms":3100,"sold_rooms":2170,"revenue":305700},{"month":"April","available_rooms":3000,"sold_rooms":1980,"revenue":282600}],"hotel_segment":[{"month":"January","segment":"Transient","sold_rooms":1500,"revenue":225000},{"month":"January","segment":"Group","sold_rooms":980,"revenue":117600},{"month":"February","segment":"Transient","sold_rooms":1360,"revenue":204000},{"month":"February","segment":"Group","sold_rooms":768,"revenue":92160},{"month":"March","segment":"Transient","sold_rooms":1510,"revenue":226500},{"month":"March","segment":"Group","sold_rooms":660,"revenue":79200},{"month":"April","segment":"Transient","sold_rooms":1500,"revenue":225000},{"month":"April","segment":"Group","sold_rooms":480,"revenue":57600}],"hotel_cancellations":[{"month":"January","segment":"Transient","booked_nights":1650,"cancelled_nights":150,"sold_rooms":1500},{"month":"January","segment":"Group","booked_nights":1100,"cancelled_nights":120,"sold_rooms":980},{"month":"February","segment":"Transient","booked_nights":1500,"cancelled_nights":140,"sold_rooms":1360},{"month":"February","segment":"Group","booked_nights":1000,"cancelled_nights":232,"sold_rooms":768},{"month":"March","segment":"Transient","booked_nights":1661,"cancelled_nights":151,"sold_rooms":1510},{"month":"March","segment":"Group","booked_nights":1000,"cancelled_nights":340,"sold_rooms":660},{"month":"April","segment":"Transient","booked_nights":1650,"cancelled_nights":150,"sold_rooms":1500},{"month":"April","segment":"Group","booked_nights":1000,"cancelled_nights":520,"sold_rooms":480}],"hotel_reasons":[{"month":"January","segment":"Transient","cancelled_nights":150,"event_change":20,"other_unknown":130},{"month":"January","segment":"Group","cancelled_nights":120,"event_change":60,"other_unknown":60},{"month":"February","segment":"Transient","cancelled_nights":140,"event_change":18,"other_unknown":122},{"month":"February","segment":"Group","cancelled_nights":232,"event_change":160,"other_unknown":72},{"month":"March","segment":"Transient","cancelled_nights":151,"event_change":21,"other_unknown":130},{"month":"March","segment":"Group","cancelled_nights":340,"event_change":260,"other_unknown":80},{"month":"April","segment":"Transient","cancelled_nights":150,"event_change":20,"other_unknown":130},{"month":"April","segment":"Group","cancelled_nights":520,"event_change":430,"other_unknown":90}],"hotel_feedback":[{"month":"January","segment":"Transient","responses":100,"price_concern":12,"service_concern":8,"other_or_no_issue":80},{"month":"January","segment":"Group","responses":100,"price_concern":12,"service_concern":10,"other_or_no_issue":78},{"month":"February","segment":"Transient","responses":100,"price_concern":12,"service_concern":9,"other_or_no_issue":79},{"month":"February","segment":"Group","responses":100,"price_concern":12,"service_concern":11,"other_or_no_issue":77},{"month":"March","segment":"Transient","responses":100,"price_concern":12,"service_concern":8,"other_or_no_issue":80},{"month":"March","segment":"Group","responses":100,"price_concern":12,"service_concern":10,"other_or_no_issue":78},{"month":"April","segment":"Transient","responses":100,"price_concern":12,"service_concern":9,"other_or_no_issue":79},{"month":"April","segment":"Group","responses":100,"price_concern":12,"service_concern":12,"other_or_no_issue":76}]},"definitions":{"hotel_monthly":"Available and occupied room-nights; revenue is room revenue only. Occupancy = occupied / available. ADR = revenue / occupied. RevPAR = revenue / available.","hotel_segment":"Occupied room-nights and room revenue by mutually exclusive market segment. Available room-nights are hotel-wide, not allocated to segments.","hotel_cancellations":"Booked room-nights for the arrival month, including cancellations. All non-cancelled nights become occupied room-nights in this fictional case; no other losses. Cancellation rate = cancelled / booked.","hotel_reasons":"Reported primary reason for cancelled room-nights; one category per room-night. Reported reasons are not independent proof of cause.","hotel_feedback":"Convenience sample of 100 guest responses per segment and month. Each response has one primary concern; this is not representative of all guests or cancelled bookings."}};
@@ -1320,21 +1415,51 @@ function generateCorporate(rand){
 }
 
 const caseConfigs={
- case001:{number:"Case 001",title:"The Revenue Puzzle",subtitle:"A Case of Missing Conversions",subhead:"Investigate Northstar Market's declining revenue using five fictional evidence files.",story:"Northstar Market, a fictional online retailer, has reported declining revenue from January through April despite rising website traffic. Management needs an independent investigation before deciding what to do.",objectives:["Quantify the revenue and conversion changes.","Identify the affected segment and investigate possible explanations.","Recommend a next step supported by evidence and acknowledge uncertainty."],data:retailData,files:retailFiles,challenges:retailChallenges,segmentKey:"device",segmentLabel:"Device",segments:["Desktop","Mobile"]},
- case002:{number:"Case 002",title:"The Missing Guests",subtitle:"The Hotel Occupancy Mystery",subhead:"Investigate declining occupancy at a fictional hotel using five evidence files.",story:"Harborview Hotel, a fictional 100-room property, has experienced falling occupancy and room revenue from January through April. Management needs to know which market segments are affected and what is driving the lost room-nights before changing its strategy.",objectives:["Quantify occupancy and room revenue changes.","Compare transient and group segments, reservations and cancellations.","Recommend an evidence-based next step and identify limitations."],data:hotelData,files:hotelFiles,challenges:hotelChallenges,segmentKey:"segment",segmentLabel:"Market segment",segments:["Transient","Group"]},
- case003:{number:"Case 003",title:"The Inventory Discrepancy",subtitle:"Reconciling the Missing Stock",subhead:"Investigate stock discrepancies at a fictional distributor using five evidence files.",story:"Silverline Distribution reports a growing gap between its inventory ledger and physical counts at two warehouses. Management needs to determine which warehouse is affected, reconcile documented discrepancies and identify what remains unexplained.",objectives:["Compare physical counts with recorded stock and calculate shortfall rates.","Identify the affected warehouse and reconcile movement-document discrepancies.","Recommend an evidence-based control and distinguish documented findings from unknown causes."],files:inventoryFiles,segmentKey:"warehouse",segmentLabel:"Warehouse",segments:["North","South"]},
- case004:{number:"Case 004",difficulty:"Intermediate",title:"The Customer Exodus",subtitle:"Investigating Customer Churn",subhead:"Investigate rising churn at a fictional subscription business using five linked evidence files.",story:"CedarStream, a fictional subscription service, has experienced rising churn over recent months. Management needs to understand which plan is most affected, examine risk factors and evaluate whether a targeted retention intervention is justified.",objectives:["Measure churn and the change in churn rate using the correct populations.","Compare plan, prior-issue and tenure cohorts; calculate a relative risk.","Distinguish observation from causation and recommend a controlled retention test."],files:churnFiles,segmentKey:"plan",segmentLabel:"Plan",segments:["Basic","Premium"]},
- case005:{number:"Case 005",difficulty:"Intermediate",title:"The Marketing Mystery",subtitle:"Uncovering the True Campaign Impact",subhead:"Investigate whether apparently successful advertising actually generates additional profitable sales.",story:"BrightLane Retail, a fictional online retailer, sees strong advertising performance on its dashboard, but management questions whether the reported sales justify the budget. The Bureau must reconcile platform claims, evaluate randomized pilot evidence and distinguish attributed revenue from incremental profit.",objectives:["Calculate channel efficiency and reconcile reported orders.","Evaluate randomized holdout evidence and estimate incremental purchases.","Compare incremental profitability with attributed ROAS and recommend a responsible next step."],files:marketingFiles,segmentKey:"channel",segmentLabel:"Channel",segments:["Paid Search","Paid Social"]},
- case006:{number:"Case 006",difficulty:"Intermediate",title:"The Suspicious Transactions",subtitle:"Anomalies in the Ledger",subhead:"Investigate unusual activity in a fictional payment monitoring system.",story:"Meridian Payments, a fictional payment processor, has detected an increase in transaction alerts. Operations wants the Bureau to identify the affected channel, assess unusual purchases against historical baselines and evaluate how accurately the system flags confirmed fraud.",objectives:["Compare alert rates across channels and normalize transaction amounts using z-scores.","Evaluate screening performance using a labeled validation sample.","Recommend proportionate, evidence-based review without equating anomalies with confirmed fraud."],files:anomalyFiles,segmentKey:"channel",segmentLabel:"Channel",segments:["Online","In-store"]},
- case007:{number:"Case 007",difficulty:"Advanced",title:"The Forecast Failure",subtitle:"When Predictions Meet Reality",subhead:"Compare demand forecasting models using a chronological out-of-sample evaluation.",story:"Northbridge Supply, a fictional distributor, has struggled with demand forecasts across two product lines. Management has relied on one linear trend model, and wants the Bureau to determine whether a seasonal alternative performs better and how to validate a reliable forecasting strategy.",objectives:["Inspect historical demand and distinguish training from evaluation data.","Compare seasonal naïve and linear trend models on later demand.","Calculate forecast error, bias and percentage error, then recommend further validation."],files:forecastFiles,segmentKey:"product",segmentLabel:"Product",segments:["Product A","Product B"],periods:forecastPeriods},
- case008:{number:"Case 008",difficulty:"Advanced",title:"The Pricing Puzzle",subtitle:"Uncovering the Price-Demand Relationship",subhead:"Investigate how price relates to demand using regression and holdout validation.",story:"Marketwell Retail, a fictional merchant, wants to understand whether price explains changes in sales for two product lines. The Bureau must evaluate separate price-demand regression models, interpret their coefficients, analyze later prediction errors and identify factors the models omit.",objectives:["Use historical price and demand to interpret fitted regression coefficients and correlation.","Evaluate predictions and residuals with a separate holdout period.","Distinguish association from causation and recommend a better evidence-gathering strategy."],files:pricingFiles,segmentKey:"product",segmentLabel:"Product",segments:["Product A","Product B"],periods:forecastPeriods},
- case009:{number:"Case 009",difficulty:"Advanced",title:"The Misleading Experiment",subtitle:"Separating Evidence from Assumptions",subhead:"Investigate whether a randomized website experiment supports a claimed improvement.",story:"Veridian Commerce, a fictional e-commerce company, tested a redesigned website. Management is excited by a selective engagement report, but the Bureau must assess the full randomized experiment, apply the pre-registered decision criteria and distinguish a statistically detectable effect from a worthwhile improvement.",objectives:["Validate the experiment populations and calculate conversion-rate lift.","Evaluate a two-proportion hypothesis test and confidence interval.","Recognize post-assignment selection bias, practical significance and decision errors."],files:experimentFiles,segmentKey:"arm",segmentLabel:"Arm",segments:["Control","Treatment"],periods:experimentPeriods},
- case010:{number:"Case 010",difficulty:"Expert",title:"The Corporate Mystery",subtitle:"The Final Business Investigation",subhead:"Integrate financial, operational, customer and experimental evidence in the Bureau’s final investigation.",story:"Summit Commerce, a fictional distributor, reports improving revenue while its operating results and customer retention are under pressure. Leadership has requested an independent investigation of inconsistent financial reporting, demand and fulfillment patterns, and a proposed reservation workflow. This final assignment requires you to reconcile all seven evidence files and deliver a defensible recommendation.",objectives:["Reconcile financial and transaction records, identify unusual patterns and calculate verified profitability.","Investigate demand forecast errors, stockouts and customer retention using the linked operational evidence.","Assess a descriptive regression and randomized workflow pilot; recommend actions that respect uncertainty."],files:corporateFiles,segmentKey:"region",segmentLabel:"Region",segments:["North","South"],periods:corporatePeriods}
+ case001:{number:"Case 001",title:"The Revenue Puzzle",subtitle:"A Case of Missing Conversions",subhead:"Investigate Northstar Market's declining revenue using five fictional evidence files.",story:"Northstar Market, a fictional e-commerce organization, has experienced a sustained decline in online revenue between January and April despite increasing website traffic. Senior management has commissioned an independent performance review. Quantify the deterioration, evaluate competing operational explanations and submit an evidence-based recommendation that distinguishes observed relationships from established causation.",objectives:["Quantify the revenue and conversion changes.","Identify the affected segment and investigate possible explanations.","Recommend a next step supported by evidence and acknowledge uncertainty."],data:retailData,files:retailFiles,challenges:retailChallenges,segmentKey:"device",segmentLabel:"Device",segments:["Desktop","Mobile"]},
+ case002:{number:"Case 002",title:"The Missing Guests",subtitle:"The Hotel Occupancy Mystery",subhead:"Investigate declining occupancy at a fictional hotel using five evidence files.",story:"Harborview Hotel, a fictional 100-room property, has reported deterioration in occupancy and room revenue during the January–April reporting period. The General Manager has commissioned an independent assessment of segment performance, reservation cancellations and revenue indicators before approving revisions to the property's commercial strategy.",objectives:["Quantify occupancy and room revenue changes.","Compare transient and group segments, reservations and cancellations.","Recommend an evidence-based next step and identify limitations."],data:hotelData,files:hotelFiles,challenges:hotelChallenges,segmentKey:"segment",segmentLabel:"Market segment",segments:["Transient","Group"]},
+ case003:{number:"Case 003",title:"The Inventory Discrepancy",subtitle:"Reconciling the Missing Stock",subhead:"Investigate stock discrepancies at a fictional distributor using five evidence files.",story:"Silverline Distribution, a fictional logistics organization, has identified discrepancies between recorded inventory balances and physical stock counts at two warehouses. Executive management requires an independent reconciliation of stock movements, documentation exceptions and unexplained variances before determining corrective controls.",objectives:["Compare physical counts with recorded stock and calculate shortfall rates.","Identify the affected warehouse and reconcile movement-document discrepancies.","Recommend an evidence-based control and distinguish documented findings from unknown causes."],files:inventoryFiles,segmentKey:"warehouse",segmentLabel:"Warehouse",segments:["North","South"]},
+ case004:{number:"Case 004",difficulty:"Intermediate",title:"The Customer Exodus",subtitle:"Investigating Customer Churn",subhead:"Investigate rising churn at a fictional subscription business using five linked evidence files.",story:"CedarStream, a fictional subscription services company, has reported a deterioration in customer retention. Executive management has requested a cohort-level assessment of churn, customer characteristics and potential retention interventions. Your findings should distinguish observed risk factors from evidence of a causal effect.",objectives:["Measure churn and the change in churn rate using the correct populations.","Compare plan, prior-issue and tenure cohorts; calculate a relative risk.","Distinguish observation from causation and recommend a controlled retention test."],files:churnFiles,segmentKey:"plan",segmentLabel:"Plan",segments:["Basic","Premium"]},
+ case005:{number:"Case 005",difficulty:"Intermediate",title:"The Marketing Mystery",subtitle:"Uncovering the True Campaign Impact",subhead:"Investigate whether apparently successful advertising actually generates additional profitable sales.",story:"BrightLane Retail, a fictional retailer, has reported favorable advertising dashboard results. Finance has requested an independent evaluation of campaign performance, reported attribution, randomized pilot evidence and incremental profitability before authorizing further investment.",objectives:["Calculate channel efficiency and reconcile reported orders.","Evaluate randomized holdout evidence and estimate incremental purchases.","Compare incremental profitability with attributed ROAS and recommend a responsible next step."],files:marketingFiles,segmentKey:"channel",segmentLabel:"Channel",segments:["Paid Search","Paid Social"]},
+ case006:{number:"Case 006",difficulty:"Intermediate",title:"The Suspicious Transactions",subtitle:"Anomalies in the Ledger",subhead:"Investigate unusual activity in a fictional payment monitoring system.",story:"Meridian Payments, a fictional payment processing company, has identified increased transaction screening alerts. Risk Management requires an assessment of channel-level patterns, deviations from historical reference values and validation outcomes before revising its screening procedures. Statistical anomalies must not be treated as proof of misconduct.",objectives:["Compare alert rates across channels and normalize transaction amounts using z-scores.","Evaluate screening performance using a labeled validation sample.","Recommend proportionate, evidence-based review without equating anomalies with confirmed fraud."],files:anomalyFiles,segmentKey:"channel",segmentLabel:"Channel",segments:["Online","In-store"]},
+ case007:{number:"Case 007",difficulty:"Advanced",title:"The Forecast Failure",subtitle:"When Predictions Meet Reality",subhead:"Compare demand forecasting models using a chronological out-of-sample evaluation.",story:"Northbridge Supply, a fictional distributor, has experienced recurring demand forecast errors across two product lines. Operations has commissioned an independent comparison of forecasting methods using chronological out-of-sample observations. Assess accuracy, bias and limitations before recommending the forecasting strategy.",objectives:["Inspect historical demand and distinguish training from evaluation data.","Compare seasonal naïve and linear trend models on later demand.","Calculate forecast error, bias and percentage error, then recommend further validation."],files:forecastFiles,segmentKey:"product",segmentLabel:"Product",segments:["Product A","Product B"],periods:forecastPeriods},
+ case008:{number:"Case 008",difficulty:"Advanced",title:"The Pricing Puzzle",subtitle:"Uncovering the Price-Demand Relationship",subhead:"Investigate how price relates to demand using regression and holdout validation.",story:"Marketwell Retail, a fictional merchant, is reviewing its pricing strategy for two product lines. Management has commissioned an assessment of the relationship between unit price and sales volume, regression model performance and holdout errors. Establish what is supported by the available data and identify additional evidence required for a pricing decision.",objectives:["Use historical price and demand to interpret fitted regression coefficients and correlation.","Evaluate predictions and residuals with a separate holdout period.","Distinguish association from causation and recommend a better evidence-gathering strategy."],files:pricingFiles,segmentKey:"product",segmentLabel:"Product",segments:["Product A","Product B"],periods:forecastPeriods},
+ case009:{number:"Case 009",difficulty:"Advanced",title:"The Misleading Experiment",subtitle:"Separating Evidence from Assumptions",subhead:"Investigate whether a randomized website experiment supports a claimed improvement.",story:"Veridian Commerce, a fictional e-commerce company, has completed a randomized website experiment. Senior leadership has received a selective engagement analysis and requests an independent review using the pre-specified outcome, full randomized sample and decision criteria. Distinguish statistical significance from commercial relevance.",objectives:["Validate the experiment populations and calculate conversion-rate lift.","Evaluate a two-proportion hypothesis test and confidence interval.","Recognize post-assignment selection bias, practical significance and decision errors."],files:experimentFiles,segmentKey:"arm",segmentLabel:"Arm",segments:["Control","Treatment"],periods:experimentPeriods},
+ case010:{number:"Case 010",difficulty:"Expert",title:"The Corporate Mystery",subtitle:"The Final Business Investigation",subhead:"Integrate financial, operational, customer and experimental evidence in the Bureau’s final investigation.",story:"Summit Commerce, a fictional distribution organization, has reported revenue growth alongside pressure on operating performance and customer retention. Executive leadership has commissioned an integrated review of financial reconciliation, demand forecasting, fulfillment and a proposed workflow pilot. Present a defensible, prioritized set of recommendations and clearly document residual uncertainty.",objectives:["Reconcile financial and transaction records, identify unusual patterns and calculate verified profitability.","Investigate demand forecast errors, stockouts and customer retention using the linked operational evidence.","Assess a descriptive regression and randomized workflow pilot; recommend actions that respect uncertainty."],files:corporateFiles,segmentKey:"region",segmentLabel:"Region",segments:["North","South"],periods:corporatePeriods}
 };
+// Add eight calendar-year baseline months to Case 001 with coherent device/funnel totals.
+const retailHistoryPeriods=["January","February","March","April","May","June","July","August"];
+const retailScoredPeriods=["September","October","November","December"];
+function retailCalendarText(text){return text.replace(/January|February|March|April/g,m=>retailScoredPeriods[months.indexOf(m)]);}
+
+function expandRetailHistory(config){
+ const source=config.data.evidence,history=Object.fromEntries(Object.keys(source).map(k=>[k,[]]));
+ const factors=[.84,.89,.93,.95,1.01,1.04,1.12,1.16];
+ for(const [index,month] of retailHistoryPeriods.entries()){
+  const total={month,visits:0,orders:0,revenue:0};
+  for(const device of ["Desktop","Mobile"]){
+   const perf=source["002_device_performance"].find(r=>r.month==="January"&&r.device===device);
+   const funnel=source["003_checkout_activity"].find(r=>r.month==="January"&&r.device===device);
+   const errors=source["004_system_errors"].find(r=>r.month==="January"&&r.device===device);
+   const feedback=source["005_customer_feedback"].find(r=>r.month==="January"&&r.device===device);
+   const visits=Math.round(perf.visits*factors[index]),orders=Math.round(visits*perf.orders/perf.visits);
+   const cart_sessions=Math.max(orders,Math.round(visits*funnel.cart_sessions/perf.visits));
+   const checkout_sessions=Math.min(cart_sessions,Math.max(orders,Math.round(visits*funnel.checkout_sessions/perf.visits)));
+   const revenue=orders*(perf.revenue/perf.orders),abandoned_checkout_sessions=checkout_sessions-orders;
+   const payment_error_abandonments=Math.min(abandoned_checkout_sessions,Math.round(checkout_sessions*errors.payment_error_abandonments/errors.checkout_sessions));
+   history["002_device_performance"].push({month,device,visits,orders,revenue});
+   history["003_checkout_activity"].push({month,device,visits,cart_sessions,checkout_sessions,orders});
+   history["004_system_errors"].push({month,device,checkout_sessions,abandoned_checkout_sessions,payment_error_abandonments,other_abandonments:abandoned_checkout_sessions-payment_error_abandonments,checkout_version:"1.0"});
+   history["005_customer_feedback"].push({...feedback,month});
+   total.visits+=visits;total.orders+=orders;total.revenue+=revenue;
+  }
+  history["001_monthly_sales"].push(total);
+ }
+ return {...config,story:retailCalendarText(config.story),challenges:config.challenges.map(q=>({...q,q:retailCalendarText(q.q),why:retailCalendarText(q.why)})),periods:[...retailHistoryPeriods,...retailScoredPeriods],subhead:"Review January–December synthetic evidence; January–August is the baseline and September–December is the scored investigation period.",data:{...config.data,evidence:Object.fromEntries(Object.entries(source).map(([k,rows])=>[k,[...history[k],...rows.map(r=>({...r,month:retailCalendarText(r.month)}))]]))}};
+}
 function activeConfig(){
  const c=currentCase();
  if(!c)return undefined;
- if(c.seed===null&&["case001","case002"].includes(state.mode))return caseConfigs[state.mode];
+ if(c.seed===null&&["case001","case002"].includes(state.mode))return state.mode==="case001"?expandRetailHistory(caseConfigs[state.mode]):caseConfigs[state.mode];
  const key=state.mode+":"+c.seed;
  if(!variantCache.has(key))variantCache.set(key,generateVariation(state.mode,c.seed));
  return variantCache.get(key);
@@ -1359,9 +1484,9 @@ function beginVariation(c){
 function chooseNewVariation(mode){
  const c=state.cases[mode];
  if(!c||!caseUnlocked(mode))return;
- if(c.started&&!window.confirm("Start a new evidence variation? This replaces the current attempt's notes, answers and report. Your best XP and rank are retained. Print your report first if you want to keep it."))return;
+ if(c.started&&!window.confirm("Start a new evidence variation? This replaces the current attempt's notes, answers, intelligence inbox and report. Your best XP and rank are retained. Print your report first if you want to keep it."))return;
  storeDraft();
- beginVariation(c);state.mode=mode;setupCaseFilters();saveState();
+ document.getElementById("intel-toast").hidden=true;beginVariation(c);state.mode=mode;setupCaseFilters();saveState();
  stageStatus.textContent="";document.getElementById("case-submit-message").textContent="";
  renderWorkspace();renderCareer();location.hash="workspace";window.scrollTo(0,0);
 }
@@ -1388,7 +1513,7 @@ function pct(v){return v.toFixed(1)+"%";}
 function generateVariation(mode,seed){
  const rng=randomGenerator(seed),rand=(min,max)=>min+Math.floor(rng()*(max-min+1));
  const copy=mode==="case001"?generateRetail(rand):mode==="case002"?generateHotel(rand):mode==="case003"?generateInventory(rand):mode==="case004"?generateChurn(rand):mode==="case005"?generateMarketing(rand):mode==="case006"?generateAnomaly(rand):mode==="case007"?generateForecast(rand):mode==="case008"?generatePricing(rand):mode==="case009"?generateExperiment(rand):generateCorporate(rand);
- return {...caseConfigs[mode],...copy,challenges:copy.challenges.map(q=>shuffleOptions(q,rng))};
+ const config={...caseConfigs[mode],...copy,challenges:copy.challenges.map(q=>shuffleOptions(q,rng))};return mode==="case001"?expandRetailHistory(config):config;
 }
 function generateRetail(rand){
  const affected=rand(0,1)?"Mobile":"Desktop",other=affected==="Mobile"?"Desktop":"Mobile",payment=rand(0,1)===1;
@@ -1476,11 +1601,27 @@ function generateHotel(rand){
  ]};
 }
 
-// Stage mastery gates: checks provide procedural hints, not correct answers.
+// Open stages; independent mastery checks still protect final case submission.
 function stageQuestionIndices(step){return activeConfig().challenges.map((q,i)=>q.stage===step?i:-1).filter(i=>i>=0);}
+function stageMastered(step){
+ const c=currentCase(),indices=stageQuestionIndices(step);
+ if(c.last)return indices.every(i=>c.last.points[i]===50);
+ const check=c.checks[step];
+ if(!check||!indices.every(i=>check[i]===50))return false;
+ const points=evaluateCase(c.answers);
+ return indices.every(i=>points[i]===50);
+}
+function allStagesMastered(){return [1,2,3,4].every(stageMastered);}
 function masteryPoints(){
  if(currentCase().last)return currentCase().last.score;
- return activeConfig().challenges.filter(q=>q.stage<currentCase().gate).length*50;
+ return [1,2,3,4].reduce((n,step)=>n+(stageMastered(step)?stageQuestionIndices(step).length*50:0),0);
+}
+function updateDispatchMilestone(){
+ const c=currentCase();
+ let milestone=1;
+ while(milestone<5&&stageMastered(milestone))milestone++;
+ // Previously issued dispatches remain in the inbox even if a response is revised.
+ c.gate=Math.max(c.gate,milestone);
 }
 function learningHint(index){
  if(state.mode==="case010"){
@@ -1527,7 +1668,8 @@ function learningHint(index){
   "Distinguish evidence of association from proof of cause.",
   "Consider how the feedback sample was collected and whether it represents the full population."
  ];
- return general[index]||"Review the evidence and compare the relevant figures.";
+ const hint=general[index]||"Review the evidence and compare the relevant figures.";
+ return state.mode==="case001"?retailCalendarText(hint).replace("the first and last month","September and December"):hint;
 }
 function updateMasteryCheck(step){
  const c=currentCase(),indices=stageQuestionIndices(step),max=indices.length*50;
@@ -1539,9 +1681,9 @@ function updateMasteryCheck(step){
   btn.disabled=true;btn.textContent="Submitted";score.textContent=points+" / "+max;
   box.append(caseElement("p","This submitted attempt is read-only. Start a new variation to practice again."));return;
  }
- if(step<c.gate){
+ if(stageMastered(step)){
   btn.disabled=false;btn.textContent="Continue to next stage →";score.textContent=max+" / "+max+" · Mastered";
-  box.append(caseElement("p","All answers correct. The next stage is unlocked."));return;
+  box.append(caseElement("p","All answers correct. You may continue or revisit any stage."));return;
  }
  btn.disabled=!complete;btn.textContent="Check answers";
  const check=c.checks[step];
@@ -1558,73 +1700,311 @@ document.getElementById("check-stage").addEventListener("click",()=>{
  if(!isCase()||!caseUnlocked(state.mode)||currentCase().last)return;
  const step=currentWorkspace().stage,c=currentCase();
  if(step<1||step>4)return;
- if(step<c.gate){changeStage(step+1);return;}
- if(step!==c.gate)return;
+ if(stageMastered(step)){changeStage(step+1);return;}
+
  const indices=stageQuestionIndices(step);
  if(!indices.every(i=>validCaseAnswer(activeConfig().challenges[i],c.answers[i])))return;
  const points=evaluateCase(c.answers);c.checks[step]=points;
- if(indices.every(i=>points[i]===50))c.gate=step+1;
+ updateDispatchMilestone();
  saveState();renderWorkspace();
 });
 if(isCase())setupCaseFilters();
+// Optional evidence selection; no effect on stage mastery.
+function downloadCSV(rows,filename){
+ if(!rows.length)return;
+ const keys=Object.keys(rows[0]),escape=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const csv=[keys.map(escape).join(","),...rows.map(r=>keys.map(k=>escape(r[k])).join(","))].join("\r\n");
+ const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+// Self-contained Open XML workbook; no CDN, server, macros or executable formulas.
+function xmlEscape(value){return String(value??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function zipStore(files){
+ const encoder=new TextEncoder(),chunks=[],central=[];let offset=0,centralSize=0;
+ const crc32=bytes=>{let crc=0xffffffff;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
+ const header=n=>{const a=new Uint8Array(n),v=new DataView(a.buffer);return {a,u16:(i,x)=>v.setUint16(i,x,true),u32:(i,x)=>v.setUint32(i,x,true)};};
+ for(const [name,content] of Object.entries(files)){
+  const n=encoder.encode(name),data=encoder.encode(content),crc=crc32(data),h=header(30),c=header(46);
+  h.u32(0,0x04034b50);h.u16(4,20);h.u16(6,0x800);h.u16(12,33);h.u32(14,crc);h.u32(18,data.length);h.u32(22,data.length);h.u16(26,n.length);
+  c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(8,0x800);c.u16(14,33);c.u32(16,crc);c.u32(20,data.length);c.u32(24,data.length);c.u16(28,n.length);c.u32(42,offset);
+  chunks.push(h.a,n,data);central.push(c.a,n);offset+=h.a.length+n.length+data.length;centralSize+=c.a.length+n.length;
+ }
+ const end=header(22);end.u32(0,0x06054b50);end.u16(8,central.length/2);end.u16(10,central.length/2);end.u32(12,centralSize);end.u32(16,offset);
+ const bytes=new Uint8Array(offset+centralSize+22);let pos=0;for(const part of [...chunks,...central,end.a]){bytes.set(part,pos);pos+=part.length;}return bytes;
+}
+function workbookBytes(rows,keys,metadata){
+ const pre='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const col=i=>{let s="";for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;};
+ const sheet=(data,filter=false)=>pre+'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+data[0].map((v,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(72,Math.max(14,String(v).length+4,filter?0:32))+'" customWidth="1"/>').join("")+'</cols><sheetData>'+data.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{const ref=col(j)+(i+1);return typeof v==="number"&&Number.isFinite(v)?'<c r="'+ref+'"><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xmlEscape(v)+'</t></is></c>';}).join("")+'</row>').join("")+'</sheetData>'+(filter?'<autoFilter ref="A1:'+col(data[0].length-1)+data.length+'"/>':"")+'</worksheet>';
+ return zipStore({
+  "[Content_Types].xml":pre+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+  "_rels/.rels":pre+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+  "xl/workbook.xml":pre+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Evidence" sheetId="1" r:id="rId1"/><sheet name="Case information" sheetId="2" r:id="rId2"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels":pre+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
+  "xl/worksheets/sheet1.xml":sheet([keys.map(k=>metricLabels[k]||k),...rows.map(r=>keys.map(k=>r[k]))],true),
+  "xl/worksheets/sheet2.xml":sheet([["Field","Value"],...metadata])
+ });
+}
+function downloadExcel(rows,keys,metadata,filename){
+ if(!rows.length)return;
+ const url=URL.createObjectURL(new Blob([workbookBytes(rows,keys,metadata)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+ const a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function printEvidence(rows,keys,metadata){
+ if(!rows.length)return;
+ const doc=document.getElementById("evidence-print-document");doc.replaceChildren();
+ doc.append(caseElement("p","DATA INTELLIGENCE BUREAU"),caseElement("h1","Evidence report"),caseElement("p","Prepared for "+agentDisplayName()));
+ metadata.forEach(([k,v])=>doc.append(caseElement("p",k+": "+v)));
+ const table=caseElement("table"),head=caseElement("thead"),header=caseElement("tr"),body=caseElement("tbody");
+ keys.forEach(k=>header.append(caseElement("th",metricLabels[k]||k)));head.append(header);table.append(head);
+ rows.forEach(r=>{const line=caseElement("tr");keys.forEach(k=>{const cell=caseElement("td",typeof r[k]==="number"?caseFormat(r[k],k):r[k]??"N/A");if(typeof r[k]==="number")cell.className="numeric";line.append(cell);});body.append(line);});table.append(body);doc.append(table);
+ document.body.classList.add("printing-evidence");doc.hidden=false;
+ try{window.print();}finally{doc.hidden=true;document.body.classList.remove("printing-evidence");}
+}
+function renderReportChart(block,rows,cfg,metric){
+ const values=rows.map(row=>({row,value:caseMetric([row],metric)})).filter(v=>Number.isFinite(v.value));
+ const max=Math.max(1,...values.map(v=>Math.abs(v.value)));
+ block.append(caseElement("h4",metricLabels[metric]||metric));
+ values.forEach(({row,value},i)=>{
+  const line=caseElement("div");line.className="report-chart-row";
+  const label=[row.month,row[cfg.segmentKey]].filter(Boolean).join(" · ")||"Record "+(i+1);
+  const track=caseElement("div"),bar=caseElement("span");track.className="report-chart-track";bar.style.width=(Math.abs(value)/max*100)+"%";if(value<0)bar.className="negative";track.append(bar);
+  line.append(caseElement("span",label),track,caseElement("strong",caseFormat(value,metric)));block.append(line);
+ });
+ block.append(caseElement("p",values.length?"Chart shows individual records; bar lengths represent magnitude, signed values are displayed.":"No valid numeric values for this selection."));
+}
+function renderReportBuilder(parent){
+ const builder=document.getElementById("report-builder");builder.hidden=!isCase();if(!isCase())return;
+ const cfg=activeConfig(),r=currentWorkspace().report,files=Object.keys(cfg.files);
+ if(!files.includes(r.evidenceFile))r.evidenceFile=files[0];
+ const file=document.getElementById("report-evidence-file"),metric=document.getElementById("report-evidence-metric");
+ file.replaceChildren(...files.map(k=>{const o=caseElement("option",cfg.files[k].label);o.value=k;return o;}));file.value=r.evidenceFile;
+ const metrics=cfg.files[r.evidenceFile].metrics;if(!metrics.includes(r.metric))r.metric=metrics[0];
+ metric.replaceChildren(...metrics.map(k=>{const o=caseElement("option",metricLabels[k]||k);o.value=k;return o;}));metric.value=r.metric;
+ file.onchange=()=>{r.evidenceFile=file.value;r.metric="";saveState();renderReport();};
+ metric.onchange=()=>{r.metric=metric.value;saveState();renderReport();};
+ for(const [id,key] of [["report-include-table","includeTable"],["report-include-chart","includeChart"],["report-include-intel","includeIntel"]]){
+  const input=document.getElementById(id);input.checked=r[key];input.onchange=()=>{r[key]=input.checked;saveState();renderReport();};
+ }
+ const rows=cfg.data.evidence[r.evidenceFile]||[];
+ if((r.includeTable||r.includeChart)&&rows.length){
+  const block=caseElement("section");block.className="report-section report-support";
+  block.append(caseElement("h4","Supporting evidence · "+cfg.files[r.evidenceFile].label));
+  const keys=Object.keys(rows[0]);const shown=rows.slice(0,30);
+  if(r.includeTable){
+   const table=caseElement("table");table.className="evidence-table";
+   const wrap=caseElement("div");wrap.className="evidence-table-wrap";
+   const head=caseElement("thead"),tr=caseElement("tr");
+   keys.forEach(k=>{const th=caseElement("th",metricLabels[k]||k);th.scope="col";if(typeof rows[0][k]==="number")th.className="numeric";tr.append(th);});head.append(tr);table.append(head);const body=caseElement("tbody");
+   shown.forEach(row=>{const tr=caseElement("tr");keys.forEach(k=>{const cell=caseElement("td",typeof row[k]==="number"?caseFormat(row[k],k):row[k]);if(typeof row[k]==="number")cell.className="numeric";tr.append(cell);});body.append(tr);});table.append(body);wrap.append(table);block.append(wrap);
+  }
+  if(r.includeChart)renderReportChart(block,shown,cfg,r.metric);
+  if(rows.length>shown.length)block.append(caseElement("p","First "+shown.length+" of "+rows.length+" records shown. Full data is available in the Evidence room exports."));
+  parent.append(block);
+ }
+ const secondToggle=document.getElementById("report-include-secondary-chart");
+ secondToggle.checked=r.includeSecondaryChart;secondToggle.onchange=()=>{r.includeSecondaryChart=secondToggle.checked;saveState();renderReport();};
+ const secondControls=document.getElementById("report-secondary-controls");secondControls.hidden=!r.includeSecondaryChart;
+ if(!files.includes(r.secondaryFile))r.secondaryFile=files.find(k=>k!==r.evidenceFile)||files[0];
+ const secondFile=document.getElementById("report-secondary-file"),secondMetric=document.getElementById("report-secondary-metric");
+ secondFile.replaceChildren(...files.map(k=>{const o=caseElement("option",cfg.files[k].label);o.value=k;return o;}));secondFile.value=r.secondaryFile;
+ const ms=cfg.files[r.secondaryFile].metrics;if(!ms.includes(r.secondaryMetric))r.secondaryMetric=ms[0];
+ secondMetric.replaceChildren(...ms.map(k=>{const o=caseElement("option",metricLabels[k]||k);o.value=k;return o;}));secondMetric.value=r.secondaryMetric;
+ secondFile.onchange=()=>{r.secondaryFile=secondFile.value;r.secondaryMetric="";saveState();renderReport();};
+ secondMetric.onchange=()=>{r.secondaryMetric=secondMetric.value;saveState();renderReport();};
+ if(r.includeSecondaryChart){
+  const extra=cfg.data.evidence[r.secondaryFile]||[],block=caseElement("section");block.className="report-section report-support";
+  block.append(caseElement("h4","Additional analysis · "+cfg.files[r.secondaryFile].label));
+  renderReportChart(block,extra.slice(0,30),cfg,r.secondaryMetric);
+  if(extra.length>30)block.append(caseElement("p","First 30 of "+extra.length+" records shown. Full data is available in Evidence room exports."));
+  parent.append(block);
+ }
+ if(r.includeIntel){
+  const assessments=Object.entries(currentWorkspace().intel||{});
+  const labels={unverified:"Requires further investigation",verified:"Verified by investigator",incomplete:"Incomplete or potentially biased",contradicted:"Contradicted by evidence"};
+  reportSection(parent,"Stakeholder evidence assessments (investigator recorded)",assessments.length?assessments.map(([key,value])=>intelFor(state.mode)[key].sender+" — "+(value.read?labels[value.assessment]:"Unread — not assessed")).join("\n"):"No intelligence received.");
+ }
+}
+// Stage-based simulated communications: claims must be checked against case evidence.
+const intelClaims={
+ case001:["Marketing Director","Our latest campaign performed well, so I suspect pricing changes are responsible for the revenue decline.","Technology Operations Manager","A recent checkout release warrants review. Please compare the timing and device-level evidence before determining whether it contributed."],
+ case002:["Revenue Manager","I believe the occupancy decline is mainly driven by our published room rates.","Reservations Director","Please reconcile completed and cancelled room-nights by market segment. Booking totals alone do not establish the cause."],
+ case003:["Warehouse Operations Manager","The stock variance may simply reflect the timing of our most recent inventory counts.","Financial Controller","Please reconcile the documented movements and physical balances independently. Any residual variance must remain identified as unexplained."],
+ case004:["Customer Success Director","I believe the increase in cancellations reflects pricing dissatisfaction.","Retention Analytics Manager","Please compare churn across the relevant cohorts and use consistent population denominators. Observed risk is not necessarily causal."],
+ case005:["Marketing Director","Our platform attribution report suggests the campaign should receive additional budget.","Finance Director","Review the randomized comparison and incremental contribution before endorsing the proposed expenditure."],
+ case006:["Risk Operations Manager","The increase in alerts suggests a corresponding increase in fraudulent transactions.","Compliance Analyst","Please compare the alerts with validated labels and review false-positive rates before reaching that conclusion."],
+ case007:["Supply Planning Director","The current forecasting model is reliable because it fits our historical demand.","Inventory Planning Manager","Assess predictions on the designated evaluation periods and compare the error measures across product lines."],
+ case008:["Commercial Director","The price-demand relationship appears sufficient to determine our optimal pricing policy.","Research Analyst","Please examine model residuals and holdout predictions. Other demand drivers may not be represented in the model."],
+ case009:["Digital Product Director","The engagement results justify an immediate rollout of the redesigned website.","Experimentation Lead","Use the pre-specified primary outcome and the full randomized population before recommending a rollout."],
+ case010:["Chief Financial Officer","Reported revenue growth suggests our operating strategy is effective.","Internal Audit Director","Please reconcile the reported financial results with transaction evidence and assess the operational indicators and proposed pilot independently."]
+};
+// Message definitions are immutable; the case attempt stores receipt/read/dismissal/assessment state.
+const intelTiers=Object.freeze({
+ routine:{label:"Routine",icon:"✉"},
+ priority:{label:"Priority",icon:"⚠"},
+ dg:{label:"DG Dispatch",icon:"◇"}
+});
+function intelFor(id){
+ const a=intelClaims[id]||[];
+ return {
+  "1":{tier:"routine",sender:a[0],body:a[1],subject:"Departmental assessment · Initial findings"},
+  "2":{tier:"dg",sender:"DG Cecil · Director General",subject:"Director General’s dispatch · Evidence review",body:"Detective, before you draw conclusions in "+caseConfigs[id].title+", compare competing explanations against the complete evidence. Record your assumptions and distinguish observed relationships from proven causes. Evidence Defines the Truth."},
+  "3":{tier:"priority",sender:a[2],body:a[3],subject:"Priority intelligence · Follow-up briefing"}
+ };
+}
+function messagePreview(body){return body.length>108?body.slice(0,105).trimEnd()+"…":body;}
+function tierLabel(msg){const t=intelTiers[msg.tier];return t.icon+" "+t.label;}
+function pendingIntelKey(){
+ if(!isCase())return null;
+ return Object.keys(intelFor(state.mode)).find(k=>{const item=currentWorkspace().intel[k];return item&&!item.read&&!item.dismissedToast;})||null;
+}
+function updateIntelligence(){
+ const trigger=document.getElementById("intel-open"),toast=document.getElementById("intel-toast"),count=document.getElementById("intel-unread"),dialog=document.getElementById("intel-dialog");
+ trigger.hidden=!isCase();if(!isCase()){toast.hidden=true;count.hidden=true;return;}
+ const w=currentWorkspace(),messages=intelFor(state.mode);let changed=false;
+ // Each earned milestone has one deterministic ID; browsing alone cannot trigger later dispatches.
+ for(const k of Object.keys(messages))if(currentCase().gate>=Number(k)&&!w.intel[k]){
+  w.intel[k]={read:false,dismissedToast:false,receivedAt:new Date().toISOString(),assessment:"unverified"};changed=true;
+ }
+ if(changed)saveState();
+ const unread=Object.values(w.intel).filter(m=>!m.read).length;
+ count.textContent=String(unread);count.hidden=!unread;
+ trigger.setAttribute("aria-label","Intelligence Inbox"+(unread?" · "+unread+" unread":" · no unread messages"));
+ const k=pendingIntelKey();
+ if(!k||dialog.open||document.getElementById("workspace").hidden||!document.getElementById("promotion-toast").hidden){toast.hidden=true;return;}
+ const msg=messages[k],identity=state.mode+":"+currentCase().attempt+":"+currentCase().seed+":"+k;
+ if(!toast.hidden&&toast.dataset.message===identity)return;
+ toast.dataset.message=identity;toast.dataset.tier=msg.tier;
+ const badge=document.getElementById("intel-toast-tier");badge.dataset.tier=msg.tier;badge.textContent=tierLabel(msg);
+ document.getElementById("intel-toast-text").textContent=msg.sender;
+ document.getElementById("intel-toast-subject").textContent=msg.subject;
+ document.getElementById("intel-toast-preview").textContent=messagePreview(msg.body);
+ toast.hidden=true;void toast.offsetHeight;toast.hidden=false;
+}
+function deferIntel(){
+ if(!isCase())return;
+ const key=pendingIntelKey();if(key){currentWorkspace().intel[key].dismissedToast=true;saveState();}
+ document.getElementById("intel-toast").hidden=true;updateIntelligence();
+}
+function renderIntelInbox(selected=null){
+ const list=document.getElementById("intel-list"),w=currentWorkspace(),messages=intelFor(state.mode);
+ list.replaceChildren();
+ if(!Object.keys(w.intel).length)list.append(caseElement("p","No transmissions received for this attempt."));
+ for(const [key,item] of Object.entries(w.intel)){
+  const msg=messages[key],panel=caseElement("section");panel.className="intel-message panel";panel.dataset.tier=msg.tier;
+  const badge=caseElement("span",tierLabel(msg));badge.className="intel-tier";badge.dataset.tier=msg.tier;
+  const meta=caseElement("div");meta.className="intel-meta";meta.append(badge);
+  if(!item.read){const unread=caseElement("span","Unread");unread.className="intel-unread-label";meta.append(unread);}
+  panel.append(meta,caseElement("h3",msg.subject),caseElement("p","From: "+msg.sender));
+  if(key===selected){
+   panel.append(caseElement("p",msg.body),caseElement("p","Simulated communication · Verify claims against evidence."));
+   if(item.receivedAt)panel.append(caseElement("small","Received "+new Date(item.receivedAt).toLocaleString()));
+   const label=caseElement("label","Credibility assessment");const select=caseElement("select");
+   for(const [val,text] of [["unverified","Requires further investigation"],["verified","Verified by evidence"],["incomplete","Incomplete or potentially biased"],["contradicted","Contradicted by evidence"]]){const o=caseElement("option",text);o.value=val;select.append(o);}
+   select.value=item.assessment;label.append(select);panel.append(label);select.onchange=()=>{item.assessment=select.value;saveState();if(currentWorkspace().stage===5)renderReport();};
+  }else{
+   panel.append(caseElement("p",messagePreview(msg.body)));
+   const read=caseElement("button",item.read?"Review message →":"Read message →");read.type="button";read.className="secondary";read.addEventListener("click",()=>readIntel(key));panel.append(read);
+  }
+  list.append(panel);
+ }
+}
+function readIntel(key){
+ if(!isCase()||!currentWorkspace().intel[key])return;
+ const item=currentWorkspace().intel[key];item.read=true;item.dismissedToast=true;saveState();
+ renderIntelInbox(key);updateIntelligence();
+ if(currentWorkspace().stage===5)renderReport();
+}
+function openIntel(selected=null){
+ if(!isCase())return;
+ const dialog=document.getElementById("intel-dialog");
+ document.getElementById("intel-toast").hidden=true;
+ if(!dialog.open)dialog.showModal();
+ if(selected)readIntel(selected);else{renderIntelInbox();updateIntelligence();}
+}
+document.getElementById("intel-open").addEventListener("click",()=>openIntel());
+document.getElementById("intel-review").addEventListener("click",()=>{const k=pendingIntelKey();if(k)openIntel(k);});
+document.getElementById("intel-later").addEventListener("click",deferIntel);
+document.getElementById("intel-dismiss").addEventListener("click",deferIntel);
+document.querySelector("#intel-dialog .dialog-close").addEventListener("click",()=>document.getElementById("intel-dialog").close());
+document.getElementById("intel-dialog").addEventListener("close",updateIntelligence);
+const stickyHeader=document.querySelector(".bureau-header");
+function updateHeaderOffset(){document.documentElement.style.setProperty("--header-offset",stickyHeader.offsetHeight+"px");}
+updateHeaderOffset();window.addEventListener("resize",updateHeaderOffset);if(typeof ResizeObserver!=="undefined")new ResizeObserver(updateHeaderOffset).observe(stickyHeader);
 renderWorkspace();
 window.addEventListener("hashchange", navigate);
 renderNotes();
 renderProfile();
 navigate();
 
-// Case subtitle disclosure: hover on a mouse, click/tap or Enter/Space, Escape to dismiss.
-const titleDisclosures = [...document.querySelectorAll(".case-title-wrap")].map(wrap=>{
- const button=wrap.querySelector(".case-title-box");
- const reveal=wrap.querySelector(".case-title-reveal");
- let pinned=false;
- let keyboardFocus=false;
- let closeTimer;
- const positionTransmission=()=>{
-  const rect=wrap.getBoundingClientRect();
-  const height=reveal.offsetHeight+8;
-  // Prefer the space above the case title so investigation controls remain clear.
-  const below=window.innerHeight-rect.bottom;
-  const above=rect.top;
-  reveal.classList.toggle("transmission-above",above>=height||above>below);
- };
- const setOpen=open=>{
-  reveal.hidden=!open;
-  button.setAttribute("aria-expanded",String(open));
-  if(open)positionTransmission();
- };
- const close=()=>{clearTimeout(closeTimer);pinned=false;setOpen(false);};
- wrap.addEventListener("pointerenter",event=>{
-  clearTimeout(closeTimer);
-  if(event.pointerType==="mouse")setOpen(true);
- });
- wrap.addEventListener("pointerleave",event=>{
-  if(event.pointerType==="mouse"&&!pinned&&!keyboardFocus)closeTimer=setTimeout(()=>{if(!pinned&&!keyboardFocus)setOpen(false);},120);
- });
- button.addEventListener("focus",()=>{
-  keyboardFocus=button.matches(":focus-visible");
-  if(keyboardFocus){
-   titleDisclosures.forEach(other=>{if(other.wrap!==wrap)other.close();});
-   setOpen(true);
-  }
- });
- button.addEventListener("blur",()=>{
-  keyboardFocus=false;
-  close();
- });
- button.addEventListener("click",event=>{
-  if(pinned||(event.detail===0&&!reveal.hidden)){close();return;}
-  titleDisclosures.forEach(other=>{if(other.wrap!==wrap)other.close();});
-  pinned=true;setOpen(true);
- });
- return {wrap,close,position:()=>{if(!reveal.hidden)positionTransmission();}};
-});
-document.addEventListener("pointerdown",event=>{
- titleDisclosures.forEach(item=>{if(!item.wrap.contains(event.target))item.close();});
-});
-document.addEventListener("keydown",event=>{
- if(event.key==="Escape")titleDisclosures.forEach(item=>item.close());
-});
-window.addEventListener("hashchange",()=>titleDisclosures.forEach(item=>item.close()));
 
-window.addEventListener("resize",()=>titleDisclosures.forEach(item=>item.position()));
+// v2.5: Title opens an unlocked investigation; information opens the dossier.
+const dossier=document.getElementById("case-dossier-dialog");
+const dgDialog=document.getElementById("dg-dialog");
+const titles=[...document.querySelectorAll(".case-title-wrap")];
+function closeTransmissions(){titles.forEach(w=>w.querySelector(".case-title-reveal").hidden=true);}
+function showDossier(id){
+ const c=caseConfigs[id],locked=!caseUnlocked(id);
+ closeTransmissions();
+ document.getElementById("dossier-label").textContent=c.number.toUpperCase()+" · "+(c.difficulty||"Beginner").toUpperCase();
+ document.getElementById("dossier-title").textContent=c.title;
+ document.getElementById("dossier-subtitle").textContent=c.subtitle;
+ const facts=document.getElementById("dossier-facts");facts.replaceChildren();
+ for(const [label,value] of [["Difficulty",c.difficulty||"Beginner"],["Evidence files",Object.keys(c.files).length],["Challenges",10],["Mastery","100%"],["Reward",rewardForCase(id).toLocaleString()+" XP"]]){
+  const item=caseElement("div");item.append(caseElement("span",label),caseElement("strong",String(value)));facts.append(item);
+ }
+ document.getElementById("dossier-story").textContent=id==="case001"?retailCalendarText(c.story):c.story;
+ const objectives=document.getElementById("dossier-objectives");objectives.replaceChildren(...c.objectives.map(o=>caseElement("li",o)));
+ document.getElementById("dossier-state").textContent=locked?"Locked · Complete all previous investigations first.":"Available to investigate · Fictional training data";
+ const start=document.getElementById("dossier-start");start.disabled=locked;
+ start.textContent=locked?"Locked":state.cases[id].started?"Resume / review investigation →":"Start investigation →";
+ start.onclick=()=>{if(caseUnlocked(id)){dossier.close();switchMode(id);}};
+ dossier.showModal();
+}
+titles.forEach((wrap,i)=>{
+ const id="case"+String(i+1).padStart(3,"0"),button=wrap.querySelector(".case-title-box"),info=wrap.querySelector(".dossier-trigger"),reveal=wrap.querySelector(".case-title-reveal");
+ const show=()=>{
+  closeTransmissions();reveal.hidden=false;
+  const rect=wrap.getBoundingClientRect(),header=document.querySelector(".bureau-header").getBoundingClientRect();
+  const above=rect.top-Math.max(0,header.bottom),below=window.innerHeight-rect.bottom;
+  reveal.classList.toggle("transmission-above",above>=reveal.offsetHeight+8||above>below);
+ };
+ wrap.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")show();});
+ wrap.addEventListener("pointerleave",()=>{reveal.hidden=true;});
+ wrap.addEventListener("focusin",e=>{if(e.target.matches(":focus-visible"))show();});
+ wrap.addEventListener("focusout",e=>{if(!wrap.contains(e.relatedTarget))reveal.hidden=true;});
+ button.addEventListener("click",()=>{closeTransmissions();if(caseUnlocked(id))switchMode(id);else showDossier(id);});
+ info.addEventListener("click",()=>showDossier(id));
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeTransmissions();});
+window.addEventListener("hashchange",closeTransmissions);
+window.addEventListener("scroll",closeTransmissions,{passive:true});
+for(const dialog of [dossier,dgDialog]){
+ dialog.querySelector(".dialog-close").addEventListener("click",()=>dialog.close());
+ dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+}
+const dgHints={
+ case001:"Compare monthly revenue with completed orders and conversion rates. Segment by device. Do not mistake a change in traffic for a change in conversion performance.",
+ case002:"Compare occupancy, ADR and RevPAR separately. Check market segments and cancellation rates before drawing conclusions.",
+ case003:"Reconcile opening stock, movements and closing counts. Compare discrepancies across locations, rather than relying on the overall total.",
+ case004:"Compare churn rates using the appropriate starting customer population. Check plan and tenure segments for differences in exposure.",
+ case005:"Distinguish attributed sales from incremental sales. Examine the evidence from the comparison group and check profitability.",
+ case006:"An anomaly is not proof of misconduct. Check the reference distribution, false positives and validation evidence.",
+ case007:"Compare forecast errors on the same out-of-sample periods. Consider bias as well as average error.",
+ case008:"Assess association, residuals and holdout performance separately. Correlation alone does not establish a causal price effect.",
+ case009:"Review the assignment, denominators and primary outcome before interpreting a selective engagement result.",
+ case010:"Reconcile financial, operational and customer indicators. Rank recommendations by evidence strength and acknowledge uncertainty."
+};
+function buildGuidance(container){
+ container.replaceChildren();
+ const context=caseElement("p",isCase()?activeConfig().number+" · "+activeConfig().title:"Training workspace");context.className="eyebrow";container.append(context);
+ const response=caseElement("div");response.className="dg-response";response.setAttribute("role","status");
+ response.append(caseElement("strong","DG Cecil"),caseElement("p","Detective, tell me where you need guidance. I will help you evaluate the evidence, not provide your answers."));
+ const controls=caseElement("div");controls.className="dg-options";
+ const hints=[["Where should I begin?",()=>isCase()?dgHints[state.mode]:"Start by defining the business question and identifying which evidence can answer it."],["How should I assess the evidence?",()=> "Check units, time periods, denominators and missing values. Compare evidence across relevant segments before making a claim."],["How should I test my hypothesis?",()=> "Write competing explanations and identify evidence that would support or contradict each one. Distinguish correlation from causation."],["How should I prepare my report?",()=> "State your business question, quantified findings, evidence, limitations and recommended actions. Make clear what is observed and what remains uncertain."]];
+ hints.forEach(([label,get])=>{const b=caseElement("button",label);b.type="button";b.className="secondary";b.addEventListener("click",()=>{response.replaceChildren(caseElement("strong","DG Cecil"),caseElement("p",get()));});controls.append(b);});
+ const disclaimer=caseElement("p","Scripted educational guidance · No XP awarded or deducted.");disclaimer.className="dg-disclaimer";container.append(response,controls,disclaimer);
+}
+document.getElementById("dg-quick").addEventListener("click",()=>{buildGuidance(document.getElementById("dg-drawer-controls"));dgDialog.showModal();});
+function refreshDesk(){if(location.hash==="#dg")buildGuidance(document.getElementById("dg-desk-controls"));}
+window.addEventListener("hashchange",refreshDesk);refreshDesk();

@@ -1,43 +1,34 @@
-# Testing — Data Detective v2.4
+# Testing — Data Detective v2.5
 
-## Development verification completed
+## Automated regression checks
 
-During development, Chromium browser automation exercised the v2.4 package against the v2.3 baseline.
+Run `node RELEASE-TEST.cjs` from this directory with Node.js. The tests exercise a mocked DOM; they are not a substitute for a real browser.
 
-- Compared generated case configurations for 40 case/seed combinations (ten cases and four test seeds); no evidence or challenge configuration differences.
-- Completed all ten cases using automated correct-answer inputs and confirmed 5,000 XP after reloading.
-- Verified that each mission question was unique and that hover reveals did not change case-card height.
-- Verified mouse hover, keyboard focus, Enter, Escape, and touchscreen tap interactions.
-- Checked case-list horizontal overflow at viewport widths 390, 560, 760, 900, 1100 and 1366 pixels and title alignment at desktop widths.
-- Confirmed that prefers-reduced-motion disables the mission reveal animation.
+Verified during development:
 
-These checks are regression tests of functionality, not proof of comprehensive accessibility, statistical validation, security or cross-browser compatibility. The owner separately reviewed the local Windows presentation and approved the v2.4 visual identity.
+- Seven page destinations and the permanent Detective title.
+- Independent mastery checks, free navigation across all six stages, and no early submission.
+- All ten cases and weighted rewards, promotions, and 20,000 XP; no duplicate XP on replay.
+- Simulated inbox arrival, unread and deferred state, and restored state on reload.
+- 32 generated Case 001 data seeds and preserved historical mastery.
+- Intelligence report construction, automatic case details, prepared-by name and date.
+- Native Excel workbook structure and numeric/text data were independently checked during Preview 8 development.
 
-## Manual pre-release checklist
+## Manual pre-publication checks
 
-Run these checks on a fresh browser profile and again on the published site.
+On the local release and again at the public HTTPS address, confirm:
 
-- [ ] Headquarters loads without errors; navigation links open the correct screens.
-- [ ] Case 001 is available and remaining cases are initially locked.
-- [ ] Hover over case titles; check that the transmission is readable and dismisses correctly.
-- [ ] Navigate by Tab; test Enter and Escape.
-- [ ] Test tap interactions on a phone.
-- [ ] Start the first case, filter evidence, compare metrics and enter draft notes.
-- [ ] Submit an incorrect stage answer and verify that progression remains locked.
-- [ ] Submit all correct stage answers and verify the next stage unlocks.
-- [ ] Reload and verify that the same evidence, stage and saved draft are retained.
-- [ ] Start a new variation and confirm that the attempt resets, data changes, and earned XP is retained.
-- [ ] Finish and submit a case; confirm that 500 XP is credited once and the next case unlocks.
-- [ ] Re-master a completed case and verify that duplicate XP is not awarded.
-- [ ] Print or save an investigation report to PDF and check its formatting.
-- [ ] Check browser console for errors.
-- [ ] Test the hosted app in regular browsing, reload and then close/reopen the browser to verify persistence.
-- [ ] Test incognito separately as a new player; do not expect progress to remain after all private windows close.
+- [ ] Headquarters, all seven views, and the v2.5 footer load.
+- [ ] Case 001 is available to a new player; other cases remain locked.
+- [ ] Navigate freely among six stages; early submission is disabled.
+- [ ] Check and master scored stages; finish a case and confirm the appropriate reward and next case.
+- [ ] Reload and confirm saved draft, case variation and inbox.
+- [ ] Try Review Later, inbox reads and credibility notes.
+- [ ] Export filtered evidence as Excel and CSV; open files in Excel.
+- [ ] Print an evidence report to PDF.
+- [ ] Print an Intelligence Report with two charts and verify recipient DG Cecil, date and content.
+- [ ] Test keyboard, touch, narrow screens, and reduced motion.
+- [ ] Verify the public site in an incognito window as a first-time player.
+- [ ] Confirm no private data or credentials are in the repository.
 
-## Publication review
-
-Before public deployment, verify the repository contains only intended application files and documentation. Confirm fictional sample datasets, absence of private information and credentials, and accurate project/version information. After publishing, test the actual HTTPS URL before adding it to the public portfolio.
-
-## Known limitations
-
-This is a frontend-only educational game. Browser state and grading are not authoritative; client-side values can be modified. Authentication, centralized progress, secure grading and shared leaderboards are outside the v2.4 baseline.
+The v2.5 owner reviewed preview screenshots. Full browser-based regression and actual PDF rendering were not independently verified in the development environment for v2.5. The app remains a client-side educational simulation, not a secure examination or competitive ranking service. Progress is local to each browser/origin, not synchronized.
